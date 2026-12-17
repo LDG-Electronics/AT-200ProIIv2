@@ -1,6 +1,7 @@
 #ifndef _TUNING_MEMORIES_H_
 #define _TUNING_MEMORIES_H_
 
+#include "memory_map.h"
 #include "relays.h"
 #include <stdint.h>
 
@@ -11,8 +12,7 @@ extern void tuning_memories_init(void);
 
 /* ************************************************************************** */
 
-// Slot zero is valid. Frequencies outside the map return INVALID_MEMORY_SLOT.
-#define INVALID_MEMORY_SLOT UINT16_MAX
+// Logged lookup; returns INVALID_MEMORY_SLOT for an unmapped frequency.
 extern uint16_t find_memory_slot(uint16_t frequency);
 
 // Recall
