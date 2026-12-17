@@ -1,6 +1,7 @@
 #include "tuning.h"
 #include "display.h"
 #include "flags.h"
+#include "nvm_table.h"
 #include "os/logging.h"
 #include "os/system_time.h"
 #include "relays.h"
@@ -25,6 +26,17 @@ void tuning_init(void) {
 
 /* ************************************************************************** */
 
+static uint16_t measure_tuning_slot(void) {
+    measure_frequency();
+    uint16_t slot = find_memory_slot(currentRF.frequency);
+    if (slot == INVALID_MEMORY_SLOT) {
+        LOG_DEBUG({ println("bad frequency, retrying"); });
+        measure_frequency();
+        slot = find_memory_slot(currentRF.frequency);
+    }
+    return slot;
+}
+
 tuning_errors_t full_tune(void) {
     LOG_TRACE({ println("full_tune"); });
 
@@ -40,10 +52,9 @@ tuning_errors_t full_tune(void) {
     }
 
     measure_RF();
-    measure_frequency();
-    while (currentRF.frequency == 0) {
-        LOG_DEBUG({ println("bad frequency, retrying"); });
-        measure_frequency();
+    if (measure_tuning_slot() == INVALID_MEMORY_SLOT) {
+        errors.noFreq = 1;
+        return errors;
     }
 
     LOG_DEBUG({ printf("frequency: %u KHz\r\n", currentRF.frequency); });
@@ -97,12 +108,10 @@ tuning_errors_t full_tune(void) {
     delay_ms(250);
 
     measure_RF();
-    measure_frequency();
-    if (currentRF.frequency == 0) {
-        LOG_DEBUG({ println("bad frequency, retrying"); });
-        measure_frequency();
+    uint16_t slot = measure_tuning_slot();
+    if (slot == INVALID_MEMORY_SLOT) {
         errors.noFreq = 1;
-        LOG_WARN({ println("no frequency!"); });
+        return errors;
     }
     calculate_watts_and_swr();
 
@@ -114,7 +123,6 @@ tuning_errors_t full_tune(void) {
 
     // Save the result, if it's good enough
     if (bestMatch.swr < get_SWR_threshold()) {
-        uint16_t slot = find_memory_slot(currentRF.frequency);
         LOG_INFO({
             print("saving ");
             print_relays(bestMatch.relays);
@@ -147,12 +155,10 @@ tuning_errors_t memory_tune(void) {
 
     // Hopefully RF is stable, so refresh our measurements
     measure_RF();
-    measure_frequency();
-    if (currentRF.frequency == 0) {
-        LOG_DEBUG({ println("bad frequency, retrying"); });
-        measure_frequency();
+    uint16_t slot = measure_tuning_slot();
+    if (slot == INVALID_MEMORY_SLOT) {
         errors.noFreq = 1;
-        LOG_WARN({ println("no frequency!"); });
+        return errors;
     }
 
     LOG_DEBUG({ printf("frequency: %u KHz\r\n", currentRF.frequency); });
@@ -165,34 +171,25 @@ tuning_errors_t memory_tune(void) {
 
     // Use this to count how many memories are recalled
     uint8_t memoriesFound = 0;
-    uint16_t slot = find_memory_slot(currentRF.frequency);
 
     relays_t tempRelays = recall_memory(slot);
     if (tempRelays.all != 0) {
         memoryBuffer[memoriesFound++] = tempRelays;
     }
 
-    uint16_t offset = 0;
-
-    for (uint8_t attempts = 0; attempts < MAXIMUM_ATTEMPTS; attempts++) {
-        offset += 1;
-
-        tempRelays = recall_memory(slot + offset);
-        if (tempRelays.all != 0) {
-            memoryBuffer[memoriesFound++] = tempRelays;
+    for (uint16_t offset = 1; offset <= MAXIMUM_ATTEMPTS && memoriesFound < NUM_OF_MEMORIES; offset++) {
+        if (slot + offset < NUMBER_OF_TABLE_ENTRIES) {
+            tempRelays = recall_memory(slot + offset);
+            if (tempRelays.all != 0) {
+                memoryBuffer[memoriesFound++] = tempRelays;
+            }
         }
 
-        if (memoriesFound == NUM_OF_MEMORIES) {
-            break;
-        }
-
-        tempRelays = recall_memory(slot - offset);
-        if (tempRelays.all != 0) {
-            memoryBuffer[memoriesFound++] = tempRelays;
-        }
-
-        if (memoriesFound == NUM_OF_MEMORIES) {
-            break;
+        if (slot >= offset && memoriesFound < NUM_OF_MEMORIES) {
+            tempRelays = recall_memory(slot - offset);
+            if (tempRelays.all != 0) {
+                memoryBuffer[memoriesFound++] = tempRelays;
+            }
         }
     }
 

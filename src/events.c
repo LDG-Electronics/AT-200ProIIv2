@@ -96,8 +96,8 @@ void manual_store(void) {
     display_single_frame(&center_crawl[0], 0);
     delay_ms(250);
 
-    if (currentRF.frequency) {
-        uint16_t slot = find_memory_slot(currentRF.frequency);
+    uint16_t slot = find_memory_slot(currentRF.frequency);
+    if (slot != INVALID_MEMORY_SLOT) {
         relays_t relays = read_current_relays();
         store_memory(slot, relays);
         play_animation(&center_crawl[0]);

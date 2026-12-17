@@ -184,7 +184,7 @@ map_parameters_t look_up_map_parameters(uint16_t frequency) {
         if (group_edges[group].end > frequency) {
             map.inMin = group_edges[group].start;
             map.inMax = group_edges[group].end;
-            map.outMax = map.outMin + group_edges[group + 1].slots;
+            map.outMax = map.outMin + group_edges[group].slots;
             break;
         }
         map.outMin += group_edges[group].slots;
@@ -205,9 +205,9 @@ uint16_t find_memory_slot(uint16_t frequency) {
     LOG_TRACE({ println("find_memory_slot"); });
 
     LOG_DEBUG({ printf("frequency: %u KHz\r\n", frequency); });
-    if (frequency == UINT16_MAX || frequency == 0) {
+    if (frequency < FREQ_MIN || frequency >= FREQ_MAX) {
         LOG_ERROR({ println("invalid frequency"); });
-        return 0;
+        return INVALID_MEMORY_SLOT;
     }
 
     map_parameters_t map = look_up_map_parameters(frequency);

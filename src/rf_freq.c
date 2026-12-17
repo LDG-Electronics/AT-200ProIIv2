@@ -95,7 +95,7 @@ volatile static uint32_t timer3Count;
 void __interrupt(irq(TMR3), high_priority) timer3_overflow_ISR(void) {
     timer3_IF_clear();
 
-    timer3Count += UINT16_MAX;
+    timer3Count += 65536UL; // one complete 16-bit timer cycle
 }
 
 uint32_t get_period(void) {
@@ -114,6 +114,7 @@ uint32_t get_period(void) {
     // align ourselves with the rising edge of FREQ_PIN
     while (read_FREQ_PIN()) {
         if (timer4_IF_read()) {
+            timer3_interrupt_disable();
             timer4_stop();
             LOG_ERROR({ println("timed out on rising edge"); });
             return 0;
@@ -128,6 +129,7 @@ uint32_t get_period(void) {
     // align ourselves with the falling edge of FREQ_PIN
     while (!read_FREQ_PIN()) {
         if (timer4_IF_read()) {
+            timer3_interrupt_disable();
             timer4_stop();
             LOG_ERROR({ println("timed out on falling edge"); });
             return 0;
@@ -143,6 +145,8 @@ uint32_t get_period(void) {
     timer3_start();
     while (read_FREQ_PIN()) {
         if (timer4_IF_read()) {
+            timer3_stop();
+            timer3_interrupt_disable();
             timer4_stop();
             LOG_ERROR({ println("timed out on measurement"); });
             return 0;

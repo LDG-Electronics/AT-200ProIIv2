@@ -44,7 +44,7 @@ uint16_t bands[] = {
     1800, 3500, 7000, 10100, 14000, 18068, 21000, 24890, 28000, 50000,
 };
 
-int16_t find_closest_band_index(int16_t val1, int16_t val2, int16_t target) {
+uint8_t find_closest_band_index(uint8_t val1, uint8_t val2, uint16_t target) {
     if (target - bands[val1] >= bands[val2] - target) {
         return val2;
     } else {
@@ -53,13 +53,19 @@ int16_t find_closest_band_index(int16_t val1, int16_t val2, int16_t target) {
 }
 
 uint8_t decode_frequency_to_band_index(uint16_t frequency) {
-    for (uint8_t i = 0; i < 9; i++) {
+    if (frequency == 0 || frequency == UINT16_MAX) {
+        return 4; // nominal 20 m curve when frequency is unknown
+    }
+    if (frequency <= bands[0]) {
+        return 0;
+    }
+    for (uint8_t i = 0; i < NUM_OF_BANDS - 1; i++) {
         if (frequency < bands[i + 1]) {
             return find_closest_band_index(i, i + 1, frequency);
         }
     }
 
-    return 4;
+    return NUM_OF_BANDS - 1;
 }
 
 /* -------------------------------------------------------------------------- */

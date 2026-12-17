@@ -71,6 +71,10 @@ static NVM_address_t resolve_table_address(uint16_t slot) {
 table_entry_t nvm_table_read(uint16_t slot) {
     LOG_TRACE({ println("nvm_table_read"); });
 
+    if (slot >= NUMBER_OF_TABLE_ENTRIES) {
+        return new_table_entry();
+    }
+
     NVM_address_t address = resolve_table_address(slot);
     table_entry_t entry = new_table_entry();
 
@@ -108,6 +112,10 @@ static bool must_erase(table_entry_t new, table_entry_t old) {
 // Store the provided entry object in the specified slot
 void nvm_table_write(uint16_t slot, table_entry_t newEntry) {
     LOG_TRACE({ println("nvm_table_write"); });
+
+    if (slot >= NUMBER_OF_TABLE_ENTRIES) {
+        return;
+    }
 
     NVM_address_t address = resolve_table_address(slot);
 

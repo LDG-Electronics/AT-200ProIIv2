@@ -11,7 +11,8 @@ extern void tuning_memories_init(void);
 
 /* ************************************************************************** */
 
-// Return the memory slot associated with the given frequency
+// Slot zero is valid. Frequencies outside the map return INVALID_MEMORY_SLOT.
+#define INVALID_MEMORY_SLOT UINT16_MAX
 extern uint16_t find_memory_slot(uint16_t frequency);
 
 // Recall

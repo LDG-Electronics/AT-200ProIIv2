@@ -271,7 +271,7 @@ void save_flags(void) {
 
         // increment to the next record location
         address += FLAG_RECORD_SIZE;
-        if (address > (FLAG_RECORD_SIZE * NUMBER_OF_RECORD_SLOTS)) {
+        if (address >= (FLAG_RECORD_SIZE * NUMBER_OF_RECORD_SLOTS)) {
             address = 0;
         }
 
