@@ -86,20 +86,6 @@ uint16_t find_memory_slot(uint16_t frequency) {
     return slot;
 }
 
-/* -------------------------------------------------------------------------- */
-
-void address_conversion_test(uint16_t start, uint16_t end, uint16_t step) {
-    println("");
-    println("-----------------------------------------------");
-    printf("(%u,%u) -> (%u)\r\n", start, end, step);
-
-    for (uint16_t freq = start; freq < end; freq += step) {
-        printf(" %u -> %u\r\n", freq, find_memory_slot(freq));
-    }
-
-    println("-----------------------------------------------");
-}
-
 /* ************************************************************************** */
 
 void tuning_memories_init(void) {
