@@ -34,9 +34,19 @@ static uint8_t LOG_LEVEL = L_SILENT;
     erase cycles across a larger number of EEPROM cells, therefore making each
     cell last longer.
 
-    The current record is marked by the most-significant-bit of the first byte.
-    A 0 in that spot means that it's the most recent, a 1 in that spot means
-    it's... not the most recent.
+    The first byte holds the SWR threshold index. Its high bit counts laps
+    around the EEPROM, modulo two. Here's what that bit looks like after
+    23 saves (pretend there are only 8 slots):
+
+        0 0 0 0 0 0 0 1
+                    ^ newest
+
+    Start at slot zero and stop at the first different lap or unused slot.
+    The last slot we passed is the newest. If we make it all the way to the
+    end, the next save wraps to slot zero and flips the lap bit.
+
+    Write the first byte LAST. Until then the slot still looks unused (0xff)
+    or one lap behind, so we never have to invalidate the previous record.
 */
 //! SERIOUSLY, READ THIS FIRST
 
@@ -149,22 +159,32 @@ void flags_init(void) {
 /* ************************************************************************** */
 
 #define NO_VALID_RECORD -1
+#define LAST_RECORD_ADDRESS ((NUMBER_OF_RECORD_SLOTS - 1) * FLAG_RECORD_SIZE)
+#define LAP_BIT 0x80
+#define THRESHOLD_MASK 0x7f
 
-/*  find_current_record() steps through EEPROM, reading the first byte of
-    every stored record, looking for one where the first bit is 0.
-*/
+static bool valid_header(uint8_t header) {
+    return (header & THRESHOLD_MASK) < SELECTABLE_SWR_THRESHOLDS;
+}
+
 int16_t find_current_record(void) {
-    uint8_t address = 0;
-
-    while (address < (FLAG_RECORD_SIZE * NUMBER_OF_RECORD_SLOTS)) {
-        if ((internal_eeprom_read(address) & 0x80) == 0) {
-            return address;
+    uint8_t first = internal_eeprom_read(0);
+    if (!valid_header(first)) {
+        // Blank EEPROM, or we lost power writing the header at wraparound.
+        if (valid_header(internal_eeprom_read(LAST_RECORD_ADDRESS))) {
+            return LAST_RECORD_ADDRESS;
         }
-        address += FLAG_RECORD_SIZE;
+        return NO_VALID_RECORD;
     }
 
-    // didn't find record
-    return NO_VALID_RECORD;
+    uint8_t lap = first & LAP_BIT;
+    for (uint16_t address = FLAG_RECORD_SIZE; address <= LAST_RECORD_ADDRESS; address += FLAG_RECORD_SIZE) {
+        uint8_t header = internal_eeprom_read(address);
+        if (!valid_header(header) || (header & LAP_BIT) != lap) {
+            return address - FLAG_RECORD_SIZE;
+        }
+    }
+    return LAST_RECORD_ADDRESS;
 }
 
 /* ************************************************************************** */
@@ -173,8 +193,8 @@ int16_t find_current_record(void) {
 flag_record_t read_record(uint16_t address) {
     flag_record_t record;
 
-    // mask off the record
-    record.array[0] = (internal_eeprom_read(address) & 0x7f);
+    // The lap bit isn't part of the settings we restore or compare.
+    record.array[0] = internal_eeprom_read(address) & THRESHOLD_MASK;
 
     // remaining elements can be read directly
     for (uint8_t i = 1; i < FLAG_RECORD_SIZE; i++) {
@@ -216,15 +236,13 @@ void load_flags(void) {
 
 /* -------------------------------------------------------------------------- */
 
-// writes the provided record to EEPROM at the given address
-void write_record(flag_record_t *record, uint16_t address) {
-    // first element needs to be modified
-    internal_eeprom_write(address, (record->array[0] & 0x7f));
-
-    // remaining elements can be written directly
+void write_record(flag_record_t *record, uint16_t address, uint8_t lap) {
     for (uint8_t i = 1; i < FLAG_RECORD_SIZE; i++) {
         internal_eeprom_write(address + i, record->array[i]);
     }
+
+    // Commit only after the entire payload is in place.
+    internal_eeprom_write(address, record->fields.threshIndex | lap);
 }
 
 // assemble a record from various system status variables
@@ -244,42 +262,35 @@ flag_record_t pack_system_to_record(void) {
 }
 
 // save current system settings to EEPROM
-// TODO: if this is called too often, it fails to detect matching records
-// Ian suggests looking at discrepencies in antenna selection
 void save_flags(void) {
     LOG_TRACE({ println("save_flags"); });
 
+    flag_record_t newRecord = pack_system_to_record();
     int16_t address = find_current_record();
-    // if no record found, then we're saving to address 0
+    uint8_t lap = 0;
+
     if (address == NO_VALID_RECORD) {
         address = 0;
-    }
-
-    // assemble our records
-    flag_record_t existingRecord = read_record(address);
-    flag_record_t newRecord = pack_system_to_record();
-
-    // make sure what we're trying to save is different
-    bool recordsAreDifferent = false;
-    for (uint8_t i = 0; i < FLAG_RECORD_SIZE; i++) {
-        if (existingRecord.array[i] != newRecord.array[i]) {
-            recordsAreDifferent = true;
-        }
-    }
-
-    if (recordsAreDifferent) {
-        // invalidate the old record
-        internal_eeprom_write(address, 0xff);
-
-        // increment to the next record location
-        address += FLAG_RECORD_SIZE;
-        if (address >= (FLAG_RECORD_SIZE * NUMBER_OF_RECORD_SLOTS)) {
-            address = 0;
-        }
-
-        LOG_INFO({ printf("saving records at: %d\r\n", address); });
-        write_record(&newRecord, address);
     } else {
-        LOG_INFO({ println("new record matched existing record"); });
+        flag_record_t existingRecord = read_record(address);
+        uint8_t i = 0;
+        while (i < FLAG_RECORD_SIZE && existingRecord.array[i] == newRecord.array[i]) {
+            i++;
+        }
+        if (i == FLAG_RECORD_SIZE) {
+            LOG_INFO({ println("new record matched existing record"); });
+            return;
+        }
+
+        lap = internal_eeprom_read(address) & LAP_BIT;
+        if (address == LAST_RECORD_ADDRESS) {
+            address = 0;
+            lap ^= LAP_BIT;
+        } else {
+            address += FLAG_RECORD_SIZE;
+        }
     }
+
+    LOG_INFO({ printf("saving record at: %d\r\n", address); });
+    write_record(&newRecord, address, lap);
 }

@@ -64,7 +64,7 @@ float get_SWR_threshold(void) { return swrThreshTable[swrThreshIndex]; }
 
 void SWR_threshold_increment(void) {
     swrThreshIndex++;
-    if (swrThreshIndex == 4) {
+    if (swrThreshIndex == SELECTABLE_SWR_THRESHOLDS) {
         swrThreshIndex = 0;
     }
 }

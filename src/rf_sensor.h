@@ -45,6 +45,7 @@ extern void RF_sensor_init(void);
 // TODO: move this stuff somewhere else?
 
 // SWR Threshold manipulation
+#define SELECTABLE_SWR_THRESHOLDS 4
 extern volatile uint8_t swrThreshIndex;
 
 // returns the current SWR threshold, using the swrThreshIndex
