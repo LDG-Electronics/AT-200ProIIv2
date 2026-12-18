@@ -122,27 +122,24 @@ bool set_power_on(void) {
 }
 
 bool set_power_off(void) {
+    // Power off physically bypasses ANT2 (index 0), regardless of the selected
+    // antenna. Preserve the bank and bypass flag that put_relays() updates.
+    uint8_t selected = systemFlags.antenna;
+    relays_t ant2Relays = currentRelays[0];
+    uint8_t ant2Bypass = systemFlags.bypassStatus[0];
+
     systemFlags.powerStatus = 0;
-
-    // put_relays() always publishes its argument to currentRelays
-    // We actually don't want that behavior here, so save currentRelays and
-    // restore it after it gets overwritten.
-    relays_t tempRelays = read_current_relays();
-
-    // save the antenna setting and override it
-    uint8_t tempAnt = systemFlags.antenna;
     systemFlags.antenna = 0;
+    bool success = put_relays(bypassRelays) != -1;
+    systemFlags.antenna = selected;
 
-    if (put_relays(bypassRelays) == -1) {
-        // if relayerror, restore changes
-        currentRelays[systemFlags.antenna] = tempRelays;
-        systemFlags.antenna = tempAnt;
+    if (!success) {
         systemFlags.powerStatus = 1;
         return false;
     }
 
-    currentRelays[systemFlags.antenna] = tempRelays;
-    systemFlags.antenna = tempAnt;
+    currentRelays[0] = ant2Relays;
+    systemFlags.bypassStatus[0] = ant2Bypass;
     return true;
 }
 

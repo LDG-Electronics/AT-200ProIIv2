@@ -104,7 +104,10 @@ tuning_errors_t full_tune(void) {
         return errors;
     }
 
-    wait_for_stable_RF(500);
+    if (!wait_for_stable_RF(500)) {
+        errors.lostRF = 1;
+        return errors;
+    }
     delay_ms(250);
 
     measure_RF();
@@ -118,11 +121,11 @@ tuning_errors_t full_tune(void) {
     LOG_DEBUG({ printf("frequency: %u KHz\r\n", currentRF.frequency); });
     LOG_INFO({
         printf("tested %u solutions in %lums, ", comparisonCount, time_since(startTime));
-        printf("final SWR: %f\r\n", bestMatch.swr);
+        printf("final SWR: %f\r\n", currentRF.swr);
     });
 
-    // Save the result, if it's good enough
-    if (bestMatch.swr < get_SWR_threshold()) {
+    // The search chooses the relays; the final measurement qualifies them.
+    if (currentRF.swr < get_SWR_threshold()) {
         LOG_INFO({
             print("saving ");
             print_relays(bestMatch.relays);

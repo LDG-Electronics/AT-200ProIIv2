@@ -149,7 +149,7 @@ bool attempt_auto_tune(void) {
     }
     lastAttempt = get_current_time();
 
-    if (systemFlags.autoMode && allowedToAutoTune) {
+    if (systemFlags.powerStatus && systemFlags.autoMode && allowedToAutoTune) {
         if (currentRF.swr > get_SWR_threshold()) {
             disable_auto_tuning();
             request_memory_tune();
