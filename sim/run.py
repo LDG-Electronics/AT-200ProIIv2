@@ -1,5 +1,6 @@
 """Run the AT-200ProIIv2 firmware against passive loads, no radio required."""
 import argparse
+import base64
 import cmath
 import csv
 import json
@@ -15,7 +16,7 @@ BANDS = (1900, 3750, 7100, 10125, 14200, 18100, 21200, 24940, 28400, 50100)
 THRESHOLDS = (1.5, 1.7, 2.0, 2.5)
 SOURCES = ['sim/bench.c', 'sim/oracle.c', 'src/calibration.c', 'src/relays.c',
            'src/tuning/memory_map.c', 'src/tuning/tuning_memories.c',
-           'src/tuning/tuning_utils.c', 'src/tuning/tuning_search.c', 'src/tuning/tuning.c']
+           'src/tuning/tuning_utils.c']  # bench.c includes the two search callers for tracing
 
 
 def curves():
@@ -124,10 +125,31 @@ FLOATS = {'start', 'actual', 'reported', 'peak_coil_v', 'peak_series_a', 'best',
 TRACE = 'l c z actual forward_w reverse_w fwd_mv rev_mv'.split()
 
 
-def simulate(binary, cases, args):
+def axes(binary):
+    text = subprocess.check_output([binary, '--axes'], text=True)
+    uh, pf = zip(*(map(float, line.split()) for line in text.splitlines()), strict=True)
+    if len(uh) != 128:
+        raise ValueError('Expected two seven-bit relay banks')
+    return {'uh': uh, 'pf': pf}
+
+
+def walk(fields, attempts):
+    # One contiguous blob per load. Only the selected load is decoded by the browser.
+    data = bytearray()
+    stages = []
+    items = iter(fields)
+    for name, words in zip(items, items, strict=True):
+        stages.append((len(data) // 4 + 1, name))
+        data.extend(bytes.fromhex(words))
+    if len(data) != attempts * 4:
+        raise ValueError('Incomplete comparison trace')
+    return {'stages': stages, 'steps': base64.b64encode(data).decode('ascii')}
+
+
+def simulate(binary, cases, args, *, walks=None):
     detail = len(cases) == 1
     options = (args.input_z, int(args.detector == 'measured'), args.watts, args.foldback,
-               THRESHOLDS.index(args.threshold), int(detail))
+               THRESHOLDS.index(args.threshold), 2 if detail else int(walks is not None))
     payload = ''.join(' '.join(map(str, (khz, z.real, z.imag, *options))) + '\n' for khz, z in cases)
     output = subprocess.run([binary], text=True, input=payload, capture_output=True)
     if output.returncode:
@@ -139,7 +161,10 @@ def simulate(binary, cases, args):
             trace.append([int(v) if i < 3 or i > 5 else float(v) for i, v in enumerate(fields)])
             continue
         khz, z = cases[len(rows)]
-        raw = dict(zip(FIELDS, line.split(), strict=True))
+        fields = line.split()
+        raw = dict(zip(FIELDS, fields[:len(FIELDS)], strict=True))
+        if walks is not None:
+            walks.append(walk(fields[len(FIELDS):], int(raw['attempts'])))
         row = {'khz': khz, 'r': z.real, 'x': z.imag, 'error': raw.pop('error')}
         # The threshold table is float32; grade against the nominal user setting.
         if not math.isclose(float(raw.pop('threshold')), args.threshold, abs_tol=1e-6):
@@ -157,7 +182,7 @@ def simulate(binary, cases, args):
     return rows, trace
 
 
-def report(args, rows, trace):
+def report(args, rows, trace, walks, bank):
     dest = args.out or ROOT / 'build' / ('replay' if len(rows) == 1 else args.detector)
     dest.mkdir(parents=True, exist_ok=True)
     with (dest / 'results.csv').open('w', newline='', encoding='utf-8') as f:
@@ -186,8 +211,11 @@ def report(args, rows, trace):
     model = f'{args.detector} · {args.watts:g} W · foldback {args.foldback:g} · target < {args.threshold:g} · C on input at Z={args.input_z} · costly ≥400 trials'
     if args.detector == 'measured':
         model += f" · {sum(bool(r['outside']) for r in rows)} tunes outside measured detector range at least once"
-    data = {'title': 'AT-200ProII · Full tune', 'subtitle': model, 'rows': rows}
+    data = {'title': 'AT-200ProII · Full tune', 'subtitle': model, 'rows': rows,
+            'bank': bank, 'inputZ': args.input_z, 'detector': args.detector, 'walks': walks}
     chart = (SIM / 'chart.html').read_text(encoding='utf-8')
+    for script in ('terrain', 'landscape'):
+        chart = chart.replace(f'/* {script}.js */', (SIM / f'{script}.js').read_text(encoding='utf-8'), 1)
     encoded = json.dumps(data, separators=(',', ':'), allow_nan=False).replace('<', r'\u003c')
     path = dest / 'index.html'
     path.write_text(chart.replace('__DATA__', encoded, 1), encoding='utf-8')
@@ -227,9 +255,12 @@ def main():
     cases = list(loads(args))
     if not cases or not all(1800 <= k <= 54000 and 1e-6 <= z.real and abs(z) <= 1e8 for k, z in cases):
         raise SystemExit('Need passive loads: 1800–54000 kHz, R ≥ 1 µΩ, |Z| ≤ 100 MΩ')
+    walks = []
     with tempfile.TemporaryDirectory() as tmp:
-        rows, trace = simulate(build(Path(tmp)), cases, args)
-    report(args, rows, trace)
+        binary = build(Path(tmp))
+        bank = axes(binary)
+        rows, trace = simulate(binary, cases, args, walks=walks)
+    report(args, rows, trace, walks, bank)
 
 
 if __name__ == '__main__':

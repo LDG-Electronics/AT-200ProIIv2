@@ -386,6 +386,56 @@
           flex-direction: column;
         }
       }
+      #chart { max-width: 680px; margin: auto; cursor: crosshair; }
+      #openLand, #play, button[aria-pressed="true"] {
+        background: var(--accent); color: #071a20; font-weight: 650; border-color: var(--accent);
+      }
+      body:has(dialog[open]) { overflow: hidden; }
+      #landscape {
+        width: 100%; height: 100%; max-width: none; max-height: none;
+        padding: 0; border: none; background: var(--bg); color: var(--text);
+        font-variant-numeric: tabular-nums; overscroll-behavior: contain;
+      }
+      .desk { max-width: 1600px; margin: auto; padding: 16px 24px; }
+      .tools, .maphead { display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap; }
+      .tools h2 { margin: 0 auto 0 0; font-size: 1.44rem; letter-spacing: -.03em; }
+      #loadName { font-weight: 500; color: #cee2f6; }
+      .desk button, .desk select { font-size: .9rem; padding: 6px 11px; }
+      .desk button:disabled { opacity: .42; cursor: default; }
+      .desk input { accent-color: var(--accent); }
+      .bar, .key, .maphead, .transport .tools { justify-content: space-between; }
+      .bar, .key { margin: 12px 0; font-size: .86rem; color: var(--muted); }
+      .desk .controls { gap: 6px; }
+      .maps { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
+      .maphead { padding: 10px 15px; font-size: .92rem; }
+      .maphead span { color: var(--muted); font-size: .82rem; }
+      .maps canvas { height: clamp(310px, calc(100dvh - 416px), 680px); aspect-ratio: auto; touch-action: none; cursor: crosshair; }
+      .symbols span { margin-left: 10px; }
+      .symbols span:first-child { color: white; }
+      .symbols span:nth-child(2), #probe { color: var(--red); }
+      .symbols span:nth-child(3), #winner { color: var(--amber); }
+      .symbols span:nth-child(4), #optimum { color: #60edff; }
+      #scale i { display: inline-block; width: 17px; height: 12px; border: 1px solid #ffffff44; border-radius: 3px; margin-left: 5px; }
+      #zoomLevel { min-width: 3em; text-align: center; }
+      .transport { padding: 14px 18px; }
+      #play { min-width: 72px; }
+      #stage { min-width: 205px; }
+      #step { width: 100%; margin: 12px 0 8px; cursor: pointer; }
+      .readouts { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
+      .readouts small { color: var(--muted); display: block; }
+      .readouts b { font-size: clamp(.78rem,1.18vw,1.02rem); }
+      .desk p { color: var(--muted); font-size: .82rem; margin: 7px 0; }
+      #cursor { color: var(--text); }
+      @media(max-width:850px) {
+        .desk { padding: 10px; }
+        .maps { grid-template-columns: 1fr; }
+        .maps canvas { height: clamp(260px, 37dvh, 440px); }
+        .readouts { grid-template-columns: 1fr; gap: 2px; }
+        .readouts small { display:inline-block; min-width: 9rem; }
+        .transport { padding: 10px; }
+        .symbols span { margin-left: 0; }
+        .tools, .maphead { gap: 6px; }
+      }
     </style>
   </head>
   <body>
@@ -419,6 +469,7 @@
           <div class="cardhead">
             <h2>Point inspection</h2>
             <span id="pointCount" class="pill"></span>
+            <button id="openLand">SWR landscape →</button>
           </div>
           <div class="inspect" id="inspect">
             <div class="empty">Select a point on the chart or in the table.</div>
@@ -457,9 +508,67 @@
       </footer>
     </main>
     <div id="tooltip"></div>
+    <dialog id="landscape" aria-labelledby="landTitle">
+      <div class="desk">
+        <div class="tools">
+          <button id="backChart">← Smith chart</button>
+          <h2 id="landTitle">SWR landscape</h2>
+          <strong id="loadName"></strong>
+          <span id="loadStatus" class="badge"></span>
+        </div>
+        <div class="tools bar">
+          <div class="controls">
+            <button id="contour" aria-pressed="true">Contours</button>
+            <button id="surface" aria-pressed="false">3D surface</button>
+            <select id="units" aria-label="Coordinate system">
+              <option value="codes">Relay codes</option><option value="physical">µH / pF</option>
+            </select>
+          </div>
+          <div class="controls">
+            <button id="zoomOut" aria-label="Zoom out">−</button><output id="zoomLevel">1×</output>
+            <button id="zoomIn" aria-label="Zoom in">+</button>
+            <button id="focusBest">Zoom to best</button><button id="resetView">Reset view</button>
+          </div>
+          <label><input type="checkbox" id="showWalk" checked /> Show probes</label>
+        </div>
+        <div class="maps">
+          <section class="card"><div class="maphead"><b id="side0"></b><span id="min0"></span></div>
+            <canvas id="map0" aria-label="Z = 0 SWR landscape"></canvas></section>
+          <section class="card"><div class="maphead"><b id="side1"></b><span id="min1"></span></div>
+            <canvas id="map1" aria-label="Z = 1 SWR landscape"></canvas></section>
+        </div>
+        <div class="tools key">
+          <div id="scale" class="controls"></div>
+          <div class="controls symbols"><span>● Visited</span><span>◯ Probe</span><span>◆ Search winner</span><span>★ Global best</span></div>
+        </div>
+        <section class="card transport">
+          <div class="tools">
+            <div class="controls">
+              <button id="play">Play</button><button id="prev" aria-label="Previous step">◀</button>
+              <button id="next" aria-label="Next step">▶</button>
+              <select id="speed" aria-label="Comparisons per second">
+                <option value="3">3/s</option><option value="15">15/s</option><option value="40" selected>40/s</option><option value="120">120/s</option>
+              </select>
+            </div>
+            <b id="counter"></b>
+            <select id="stage" aria-label="Jump to search function"></select>
+            <span id="cost"></span>
+          </div>
+          <input type="range" id="step" min="0" value="0" aria-label="Comparison number and final placement" />
+          <div class="readouts">
+            <div><small id="probeLabel">Probe</small><b id="probe"></b></div>
+            <div><small id="winnerLabel">Search winner</small><b id="winner"></b></div>
+            <div><small>Global best</small><b id="optimum"></b></div>
+          </div>
+        </section>
+        <p id="cursor"></p><p id="modelNote"></p>
+      </div>
+    </dialog>
     <script>
       "use strict";
       const DATA = __DATA__;
+      /* terrain.js */
+      /* landscape.js */
       (() => {
         const $ = (id) => document.getElementById(id),
           rows = Array.isArray(DATA.rows) ? DATA.rows : [];
@@ -804,6 +913,8 @@
             points.find((p) => p.status === "false") || points.find((p) => p.status === "miss") || points[0],
           );
         };
+        const openLandscape = landscape(DATA);
+        $("openLand").onclick = () => openLandscape(rows.indexOf(selected));
         canvas.addEventListener("click", (e) => {
           let b = canvas.getBoundingClientRect(),
             x = e.clientX - b.left,
@@ -813,7 +924,11 @@
               .map((p) => ({ ...p, d: (p.x - x) ** 2 + (p.y - y) ** 2 }))
               .filter((p) => p.d < 18 ** 2)
               .sort((a, b) => a.d - b.d)[0];
-          if (hit) select(hit.r);
+          if (hit) {
+            tip.style.display = "none";
+            select(hit.r);
+            openLandscape(rows.indexOf(hit.r));
+          }
         });
         canvas.addEventListener("mousemove", (e) => {
           let b = canvas.getBoundingClientRect(),
@@ -832,8 +947,14 @@
         });
         canvas.addEventListener("mouseleave", () => (tip.style.display = "none"));
         new ResizeObserver(renderChart).observe(canvas);
-        freq.value = String(current);
+        const params = new URLSearchParams(location.hash.slice(1));
+        const index = Number(params.get('load')) - 1;
+        freq.value = String(rows[index]?.khz ?? current);
         freq.onchange();
+        if (rows[index]) {
+          select(rows[index]);
+          openLandscape(index, Number(params.get('step')));
+        }
       })();
     </script>
   </body>

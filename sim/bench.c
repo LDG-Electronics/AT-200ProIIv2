@@ -3,6 +3,7 @@
 #include <assert.h>
 #include <complex.h>
 #include <math.h>
+#include <string.h>
 #include "flags.h"
 #include "tuning.h"
 #include "nvm_table.h"
@@ -61,16 +62,24 @@ static unsigned detector(double power, const double curve[][2], int n, unsigned 
 // RFCAPS to IND8 at rest and to the transmitter when energized. K9–K15
 // each ground a series pair (C91 and C92 are both 20 pF, hence 10 pF).
 static const double uh[] = {0.11, 0.22, 0.39, 0.59, 1.25, 2.50, 5.00};
-static void settle(relay_bits_t bits) {
-    double inductance = 0, largest = 0;
+static double inductance_uh(unsigned code, double *largest) {
+    double sum = 0;
+    *largest = 0;
     for (int i = 0; i < 7; ++i) {
-        if (bits.inds & (1 << i)) {
-            inductance += uh[i];
-            largest = uh[i];
+        if (code & (1 << i)) {
+            sum += uh[i];
+            *largest = uh[i];
         }
     }
-    double complex zl = I * omega * inductance * 1e-6;
-    double complex yc = I * omega * bits.caps * 10e-12;
+    return sum;
+}
+
+static double capacitance_pf(unsigned code) { return 10 * code; }
+
+static void settle(relay_bits_t bits) {
+    double largest;
+    double complex zl = I * omega * inductance_uh(bits.inds, &largest) * 1e-6;
+    double complex yc = I * omega * capacitance_pf(bits.caps) * 1e-12;
     double complex branch = load + zl;
     double complex zin = bits.z == input_z ? 1.0 / (yc + 1.0 / branch)
                                           : zl + 1.0 / (yc + 1.0 / load);
@@ -102,7 +111,7 @@ void publish_relays(relay_bits_t bits) {
     last = bits;
     now += RELAY_COIL_DELAY;
     settle(bits);
-    if (trace) printf("@ %u %u %u %.12g %.9g %.9g %u %u\n", bits.inds, bits.caps,
+    if (trace == 2) printf("@ %u %u %u %.12g %.9g %.9g %u %u\n", bits.inds, bits.caps,
                       bits.z, actual, forward, reverse, measured ? fwd_mv : 0, rev_mv);
 }
 
@@ -129,6 +138,49 @@ bool calculate_watts_and_swr(void) {
     return true;
 }
 
+// Observe the calls, not just the relay driver: a refused attempt publishes
+// nothing, and putting the winner back is a publication but not an attempt.
+// The winner is local to this search (each initial Z probe starts fresh).
+static struct {
+    const char *function;
+    unsigned word, winner;
+} steps[1000];  // firmware timeout, including the refused last attempt
+
+static match_t observe(const char *function, tuning_errors_t *errors, relays_t requested, match_t best) {
+    unsigned before = publications, i = comparisonCount;
+    match_t winner = compare_matches(errors, requested, best);
+    if (trace) {
+        assert(comparisonCount == i + 1 && i < sizeof steps / sizeof steps[0]);
+        steps[i].function = function;
+        // Two big-endian words per attempt: Z/L/C and one-based winner index.
+        // Their high bits flag no publication and failed comparison respectively.
+        steps[i].word = requested.z << 14 | requested.inds << 7 | requested.caps;
+        if (publications == before) steps[i].word |= 0x8000;
+        steps[i].winner = winner.attemptNumber | (errors->any ? 0x8000u : 0u);
+    }
+    return winner;
+}
+
+static void print_walk(void) {
+    for (unsigned i = 0; i < comparisonCount; ++i) {
+        if (!i || steps[i].function != steps[i-1].function)
+            printf(" %s ", steps[i].function);
+        printf("%04x%04x", steps[i].word, steps[i].winner);
+    }
+    putchar('\n');
+}
+
+// Only these two callers see the wrapper. Keep the firmware's implementation
+// in tuning_utils.c untouched, including its tie breaker and interlocks.
+#define compare_matches(...) observe(__func__, __VA_ARGS__)
+#define LOG_LEVEL search_log_level
+#include "tuning_search.c"
+#undef LOG_LEVEL
+#define LOG_LEVEL tune_log_level
+#include "tuning.c"
+#undef LOG_LEVEL
+#undef compare_matches
+
 static const char *result(tuning_errors_t e) {
     if (e.noFreq) return "noFreq";
     if (e.noRF) return "noRF";
@@ -140,7 +192,13 @@ static const char *result(tuning_errors_t e) {
     return e.any ? "unknown" : "ok";
 }
 
-int main(void) {
+int main(int argc, char **argv) {
+    if (argc == 2 && !strcmp(argv[1], "--axes")) {
+        double largest;
+        for (unsigned code = 0; code <= MAX_INDUCTORS; ++code)
+            printf("%.12g %.12g\n", inductance_uh(code, &largest), capacitance_pf(code));
+        return 0;
+    }
     double r, x;
     int threshold;
     while (scanf("%d%lf%lf%d%d%lf%lf%d%d", &khz, &r, &x, &input_z, &measured,
@@ -173,7 +231,8 @@ int main(void) {
                last.inds, last.caps, last.z, comparisonCount, flips, publications,
                slot, outside, peak_coil, peak_current, max_l, max_c);
         for (int i = 0; i < 8; ++i) printf(" %.15g", best[i]);
-        putchar('\n');
+        if (trace) print_walk();
+        else putchar('\n');
     }
     return ferror(stdin) || !feof(stdin);
 }

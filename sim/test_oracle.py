@@ -1,9 +1,16 @@
+import base64
+import contextlib
+import io
+import json
 import math
 from pathlib import Path
+import shutil
+import struct
+import subprocess
 import tempfile
 import unittest
 
-from sim.run import build, parse, simulate, ring, touchstone
+from sim.run import axes, build, parse, report, simulate, ring, touchstone
 
 
 L_UH = (0.11, 0.22, 0.39, 0.59, 1.25, 2.5, 5.0)
@@ -80,6 +87,58 @@ class BenchTests(unittest.TestCase):
         self.assertIn([0, 5, 0], probes[first:retry])
         self.assertEqual(row['error'], 'ok')
         self.assertAlmostEqual(row['actual'], row['best'])
+
+    def test_comparison_walk(self):
+        walks = []
+        rows, trace = simulate(self.binary, [(14200, complex(31.723069, 4.778947))],
+                               parse([]), walks=walks)
+        steps = list(struct.iter_unpack('>HH', base64.b64decode(walks[0]['steps'])))
+        self.assertIn((459, 'C_zip'), walks[0]['stages'])
+        self.assertEqual(len(steps), rows[0]['attempts'])
+        self.assertEqual(len(trace), len(steps) + 1)  # final placement isn't a comparison
+        for n, (word, winner) in enumerate(steps, 1):
+            self.assertEqual([word >> 7 & 127, word & 127, word >> 14], trace[n-1][:3])
+            self.assertTrue(0 < winner <= n)
+        self.assertEqual(steps[458][1], 437)
+        self.assertEqual(steps[461][1], 462)
+        self.assertEqual(trace[steps[-1][1]-1][:3], trace[-1][:3])
+
+    def test_packed_refusal(self):
+        walks = []
+        _, trace = simulate(self.binary, [(14200, 50+0j)], parse(['--watts', '130']), walks=walks)
+        self.assertFalse(trace)
+        self.assertEqual(base64.b64decode(walks[0]['steps']), bytes.fromhex('80008000'))
+
+    @unittest.skipUnless(shutil.which('node'), 'Node needed to cross-check browser calculations')
+    def test_browser_landscape(self):
+        bank = axes(self.binary)
+        self.assertGreater(bank['uh'][7], bank['uh'][8])
+        for side in (0, 1):
+            args = parse(['--input-z', str(side), '--out', str(self.directory)])
+            walks = []
+            rows, trace = simulate(self.binary, [(14200, complex(31.723069, 4.778947))], args, walks=walks)
+            with contextlib.redirect_stdout(io.StringIO()):
+                report(args, rows, trace, walks, bank)
+            html = (self.directory / 'index.html').read_text(encoding='utf-8')
+            self.assertIn('function terrain(canvas)', html)
+            self.assertIn('function landscape(data)', html)
+            self.assertNotIn('__DATA__', html)
+            script = Path(__file__).with_name('landscape.js').read_text(encoding='utf-8')
+            script += '''
+              const [row, walk, bank, side] = JSON.parse(require('fs').readFileSync(0));
+              const grids = [0, 1].map(z => swrGrid(row, bank, side, z));
+              const steps = decodeWalk(row, walk).slice(1);
+              console.log(JSON.stringify([Math.min(...grids.map(g => g.min)),
+                steps.map(q => grids[q.z].swr[q.l * 128 + q.c]), steps.at(-1)]));
+            '''
+            result = subprocess.check_output(['node', '-e', script], text=True,
+                                             input=json.dumps([rows[0], walks[0], bank, side]))
+            best, swrs, last = json.loads(result)
+            self.assertAlmostEqual(best, rows[0]['best'], places=10)
+            for swr, publication in zip(swrs, trace, strict=True):
+                self.assertTrue(math.isclose(swr, publication[3], rel_tol=1e-9))
+            self.assertTrue(last['final'])
+            self.assertEqual(last['flips'], rows[0]['flips'])
 
     def test_trace_follows_relay_publications(self):
         row, trace = self.point(14200, 30, 40, '--foldback', '0.8')
