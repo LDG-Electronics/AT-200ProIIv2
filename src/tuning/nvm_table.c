@@ -23,8 +23,19 @@ void print_table_entry(table_entry_t entry) {
     }
 }
 
-// define a giant array in ROM to reserve space for saving tune memories
-const table_entry_t nvmTable[NUMBER_OF_TABLE_ENTRIES] __at(TABLE_LOCATION) = {};
+// We erase one whole row at a time. Reserve the tail of the last row too,
+// or the linker can put startup code there and a power loss can erase it.
+// NUMBER_OF_TABLE_ENTRIES still counts only usable slots.
+#define TABLE_STORAGE_SIZE ((TABLE_SIZE + FLASH_ELEMENT_MASK) & FLASH_BLOCK_MASK)
+
+#if FLASH_ERASE_BLOCKSIZE % TABLE_ENTRY_SIZE != 0
+    #error "A tuning memory must not straddle two flash erase rows"
+#endif
+#if (TABLE_LOCATION) % FLASH_ERASE_BLOCKSIZE != 0 || TABLE_STORAGE_SIZE % FLASH_ERASE_BLOCKSIZE != 0
+    #error "The tuning memory table must occupy whole flash erase rows"
+#endif
+
+const table_entry_t nvmTable[TABLE_STORAGE_SIZE / TABLE_ENTRY_SIZE] __at(TABLE_LOCATION) = {};
 
 /* ************************************************************************** */
 
