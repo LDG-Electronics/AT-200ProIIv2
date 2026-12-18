@@ -70,6 +70,17 @@ class BenchTests(unittest.TestCase):
             self.assertLess(row['actual'], 1.5)
         self.assertEqual(len({(r['l'], r['c'], r['z']) for r in rows}), 4)
 
+    def test_high_z_retry(self):
+        # The initial Z probes tie at L=0, C=7. Repeating them on the
+        # retry stranded this load at 1.541:1 despite a 1.011:1 match.
+        row, trace = self.point(14200, 31.723069, 4.778947)
+        probes = [step[:3] for step in trace]
+        first = probes.index([2, 3, 1])  # original vertical line
+        retry = probes.index([2, 21, 1])  # horizontal line
+        self.assertIn([0, 5, 0], probes[first:retry])
+        self.assertEqual(row['error'], 'ok')
+        self.assertAlmostEqual(row['actual'], row['best'])
+
     def test_trace_follows_relay_publications(self):
         row, trace = self.point(14200, 30, 40, '--foldback', '0.8')
         self.assertAlmostEqual(trace[0][4], 8)  # rho=.5, Pf=10*(1-.8*.25)

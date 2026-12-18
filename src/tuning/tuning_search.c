@@ -204,7 +204,31 @@ match_t L_zip(tuning_errors_t *errors, relays_t relays, match_t bestMatch,
     return match;
 }
 
-match_t test_z(tuning_errors_t *errors, match_t bestMatch, uint8_t z) {
+/*  C_zip() draws a horizontal line starting from <inds>
+
+    L   |
+        |
+    inds|---o---o---o------o--------o
+        |
+        |_________________
+            C axis
+*/
+static match_t C_zip(tuning_errors_t *errors, relays_t relays, match_t bestMatch,
+                     uint8_t inds) {
+    uint8_t tryIndex = 0;
+    uint8_t maxCap = calculate_max_capacitor(currentRF.frequency);
+    match_t match = bestMatch;
+
+    relays.inds = inds;
+    while (!errors->any && zSteps[tryIndex] < maxCap) {
+        relays.caps = zSteps[tryIndex];
+        match = compare_matches(errors, relays, match);
+        tryIndex += 2;
+    }
+    return match;
+}
+
+match_t test_z(tuning_errors_t *errors, match_t bestMatch, uint8_t z, bool retry) {
     // --------------------------------------------------
     // return early if there's already an error
     if (errors->any) {
@@ -223,8 +247,14 @@ match_t test_z(tuning_errors_t *errors, match_t bestMatch, uint8_t z) {
     // draw a diagonal line
     match = LC_zip(errors, relays, match);
 
-    // draw some vertical lines
-    match = L_zip(errors, relays, match, 3);
+    // At L=0 both Z settings look identical. If we came back to try
+    // high Z again, look for low L and lots of C instead of drawing
+    // the same vertical line that missed it the first time.
+    if (retry && z) {
+        match = C_zip(errors, relays, match, 2);
+    } else {
+        match = L_zip(errors, relays, match, 3);
+    }
     match = L_zip(errors, relays, match, 7);
 
     LOG_INFO({
@@ -243,8 +273,8 @@ match_t test_z(tuning_errors_t *errors, match_t bestMatch, uint8_t z) {
 match_t hiloz_tune(tuning_errors_t *errors) {
     LOG_TRACE({ println("hiloz_tune"); });
 
-    match_t lozMatch = test_z(errors, new_match(), 0);
-    match_t hizMatch = test_z(errors, new_match(), 1);
+    match_t lozMatch = test_z(errors, new_match(), 0, false);
+    match_t hizMatch = test_z(errors, new_match(), 1, false);
 
     // return early if there are any errors
     if (errors->any) {
