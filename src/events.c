@@ -78,11 +78,10 @@ void toggle_hiloz(void) { set_hiloz(!currentRelays[systemFlags.antenna].z); }
 /* -------------------------------------------------------------------------- */
 
 void set_antenna(uint8_t value) {
+    uint8_t previous = systemFlags.antenna;
     systemFlags.antenna = value;
-    relays_t relays = read_current_relays();
-
-    if (put_relays(relays) == -1) {
-        // TODO: what do we do on relayerror?
+    if (put_relays(read_current_relays()) == -1) {
+        systemFlags.antenna = previous;
     }
 }
 

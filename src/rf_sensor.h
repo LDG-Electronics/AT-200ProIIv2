@@ -65,8 +65,8 @@ extern bool check_for_RF(void);
 // tries to detect RF for timeoutDuration mS
 extern bool wait_for_stable_RF(uint16_t timeoutDuration);
 
-// measures forward & reverse, and calculates matchQuality
-extern void measure_RF(void);
+// Returns true if the averaged forward reading has RF for match evaluation.
+extern bool measure_RF(void);
 
 // calculates forwardWatts & reverseWatts, and uses those to calculate SWR
 extern bool calculate_watts_and_swr(void);

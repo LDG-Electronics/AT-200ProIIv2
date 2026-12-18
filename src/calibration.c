@@ -101,14 +101,15 @@ float correct_reverse_power(float reverse, uint16_t frequency) {
     SWR = (1 + sqrt(Pr/Pf))/(1 - sqrt(Pr/Pf))
 */
 float calculate_SWR_by_watts(float forward, float reverse) {
-    // do not allow reverse to be greater than forward
-    float tempReverse = reverse;
-    if (reverse > forward) {
-        tempReverse = forward - 1.0f;
+    // No usable forward power or total reflection cannot qualify a match.
+    if (forward <= 0.0f || reverse >= forward) {
+        return 99.0f;
     }
 
-    // This term is used twice, so let's simplify
-    float reflectionCoefficient = sqrt(tempReverse / forward);
+    float reflectionCoefficient = sqrt(reverse / forward);
+    if (reflectionCoefficient >= 0.98f) {
+        return 99.0f;
+    }
 
     float swr = ((1.0f + reflectionCoefficient) / (1.0f - reflectionCoefficient));
 

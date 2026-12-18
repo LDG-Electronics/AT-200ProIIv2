@@ -150,7 +150,9 @@ bool attempt_auto_tune(void) {
     lastAttempt = get_current_time();
 
     if (systemFlags.powerStatus && systemFlags.autoMode && allowedToAutoTune) {
-        if (currentRF.swr > get_SWR_threshold()) {
+        // The latest measurement may be newer than the last bargraph frame.
+        calculate_watts_and_swr();
+        if (currentRF.forwardWatts > 0.0f && currentRF.swr > get_SWR_threshold()) {
             disable_auto_tuning();
             request_memory_tune();
 

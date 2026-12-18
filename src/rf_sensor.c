@@ -180,7 +180,7 @@ bool wait_for_stable_RF_IIR(uint16_t timeoutDuration) {
 /* ************************************************************************** */
 
 #define NUM_OF_SWR_SAMPLES 32
-void measure_RF(void) {
+bool measure_RF(void) {
     currentRF.lastMeasurementTime = get_current_time();
     uint32_t tempForward = 0;
     uint32_t tempReverse = 0;
@@ -195,14 +195,26 @@ void measure_RF(void) {
     currentRF.forwardVolts = (float)tempForward / NUM_OF_SWR_SAMPLES;
     currentRF.reverseVolts = (float)tempReverse / NUM_OF_SWR_SAMPLES;
 
-    // this bitshift improves the precision of the following integer division
+    // Keep raw readings available for reverse calibration even without a carrier.
+    if (currentRF.forwardVolts < LOW_POWER_CUTOFF) {
+        currentRF.matchQuality = 0.0f;
+        currentRF.forwardWatts = 0.0f;
+        currentRF.reverseWatts = 0.0f;
+        currentRF.swr = 0.0f;
+        return false;
+    }
+
     tempReverse <<= 12;
     currentRF.matchQuality = (float)tempReverse / (float)tempForward;
+    return true;
 }
 
 bool calculate_watts_and_swr(void) {
+    // Below the carrier floor the calibration intercept can invent several watts.
+    if (currentRF.forwardVolts < LOW_POWER_CUTOFF) {
+        return false;
+    }
     if (time_since(currentRF.lastMeasurementTime) > time_since(currentRF.lastCalculationTime)) {
-        // There no point recalculating if the measurement hasn't changed
         return false;
     }
 

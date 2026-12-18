@@ -188,12 +188,11 @@ match_t compare_matches(tuning_errors_t *errors, relays_t relays, match_t bestMa
     }
 
     // make sure the RF isn't going crazy
-    if (!wait_for_stable_RF(2000)) {
+    if (!wait_for_stable_RF(2000) || !measure_RF()) {
         errors->lostRF = 1;
         return bestMatch;
     }
 
-    measure_RF();
     calculate_watts_and_swr();
     update_bargraphs();
 

@@ -25,6 +25,19 @@ static double watts(polynomial_t curve, double mv) {
 }
 
 int main(void) {
+    CHECK(calculate_SWR_by_watts(0, 0) == 99.0f);
+    CHECK(calculate_SWR_by_watts(0, 1) == 99.0f);
+    CHECK(calculate_SWR_by_watts(1, 1) == 99.0f);
+    CHECK(calculate_SWR_by_watts(0.5f, 0.6f) == 99.0f);
+    CHECK(calculate_SWR_by_watts(10000, 9604) == 99.0f);
+    CHECK(calculate_SWR_by_watts(10000, 9603) < 99.0f);
+    CHECK(calculate_SWR_by_watts(4, 1) == 3.0f);
+    CHECK(calculate_SWR_by_watts(1, 0) == 1.1f);
+
+    // Six meters: subtracting 1 W from forward made this look like 1.214:1.
+    CHECK(calculate_SWR_by_watts(correct_forward_power(220, 50101),
+                                 correct_reverse_power(290, 50101)) == 99.0f);
+
     // v2.0 used the 20 m curve at 50 MHz, below the switching interlock.
     CHECK(fabs(correct_forward_power(3350, 50000) - 130.315) < 0.01);
     for (int khz = 0; khz <= UINT16_MAX; khz++) {

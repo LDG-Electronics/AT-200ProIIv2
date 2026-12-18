@@ -110,7 +110,10 @@ tuning_errors_t full_tune(void) {
     }
     delay_ms(250);
 
-    measure_RF();
+    if (!measure_RF()) {
+        errors.lostRF = 1;
+        return errors;
+    }
     uint16_t slot = measure_tuning_slot();
     if (slot == INVALID_MEMORY_SLOT) {
         errors.noFreq = 1;
@@ -233,9 +236,12 @@ tuning_errors_t memory_tune(void) {
         return errors;
     }
 
-    // measure the RF one last time
+    // RF can disappear during the settling delay.
     delay_ms(250);
-    measure_RF();
+    if (!measure_RF()) {
+        errors.lostRF = 1;
+        return errors;
+    }
     calculate_watts_and_swr();
 
     // Did we find a valid memory?
