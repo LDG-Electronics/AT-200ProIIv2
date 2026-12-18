@@ -1,0 +1,840 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
+    <title>Smith chart report</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0b1119;
+        --panel: #111b27;
+        --panel2: #152231;
+        --line: #26384a;
+        --text: #e6edf5;
+        --muted: #99aabd;
+        --accent: #57d4c2;
+        --blue: #75aaff;
+        --red: #ff727b;
+        --amber: #ffc45e;
+        --green: #75d6a1;
+        --purple: #c39cff;
+        --shadow: 0 18px 48px #0005;
+        font:
+          15px/1.5 ui-sans-serif,
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: radial-gradient(ellipse at 50% -20%, #1b3345 0, transparent 48%), var(--bg);
+        color: var(--text);
+      }
+      header {
+        max-width: 1440px;
+        margin: auto;
+        padding: 30px 28px 18px;
+      }
+      h1 {
+        font-size: clamp(1.6rem, 3vw, 2.35rem);
+        letter-spacing: -0.035em;
+        line-height: 1.15;
+        margin: 0 0 8px;
+      }
+      #subtitle {
+        color: var(--muted);
+        margin: 0;
+        max-width: 900px;
+      }
+      .wrap {
+        max-width: 1440px;
+        margin: auto;
+        padding: 0 28px 42px;
+      }
+      .summary {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin: 8px 0 20px;
+      }
+      .pill {
+        border: 1px solid var(--line);
+        background: #111c28;
+        border-radius: 999px;
+        padding: 6px 12px;
+        font-size: 0.85rem;
+        color: var(--muted);
+      }
+      .pill b {
+        color: var(--text);
+        font-variant-numeric: tabular-nums;
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1.65fr) minmax(320px, 0.9fr);
+        gap: 16px;
+        align-items: start;
+      }
+      .card {
+        border: 1px solid var(--line);
+        background: linear-gradient(145deg, #121d29, #0f1822);
+        border-radius: 16px;
+        box-shadow: var(--shadow);
+        overflow: hidden;
+      }
+      .cardhead {
+        padding: 15px 18px;
+        border-bottom: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .cardhead h2 {
+        font-size: 1rem;
+        margin: 0;
+        letter-spacing: 0.01em;
+      }
+      .controls {
+        display: flex;
+        gap: 9px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      select,
+      button {
+        font: inherit;
+        color: var(--text);
+        background: #172535;
+        border: 1px solid #344a60;
+        border-radius: 8px;
+        padding: 7px 10px;
+      }
+      select:focus-visible,
+      button:focus-visible,
+      .point:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: var(--accent);
+      }
+      .chartbox {
+        padding: 10px 14px 3px;
+        position: relative;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: auto;
+        max-height: 680px;
+        aspect-ratio: 1/1;
+      }
+      .legend {
+        display: flex;
+        gap: 14px;
+        flex-wrap: wrap;
+        padding: 6px 18px 15px;
+        color: var(--muted);
+        font-size: 0.8rem;
+      }
+      .legend span {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        display: inline-block;
+      }
+      .legendline {
+        width: 18px;
+        border-top: 2px solid var(--accent);
+      }
+      .tracebar {
+        border-top: 1px solid var(--line);
+        padding: 11px 17px;
+        color: var(--muted);
+        font-size: 0.83rem;
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        align-items: center;
+      }
+      .tracebar strong {
+        color: var(--text);
+      }
+      .inspect {
+        padding: 16px 18px;
+      }
+      .selected-title {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 13px;
+      }
+      .selected-title h3 {
+        margin: 0;
+        font-size: 1.05rem;
+        font-variant-numeric: tabular-nums;
+      }
+      .badge {
+        font-size: 0.74rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        border-radius: 99px;
+        padding: 4px 9px;
+        color: #08110f;
+        background: var(--green);
+      }
+      .badge.costly {
+        background: var(--amber);
+      }
+      .badge.miss,
+      .badge.false,
+      .badge.impossible,
+      .badge.rejected {
+        background: var(--red);
+        color: #220609;
+      }
+      .badge.empty {
+        background: #5e7185;
+        color: #09111b;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .metric {
+        background: #0c151e;
+        border: 1px solid #1e2d3c;
+        border-radius: 9px;
+        padding: 8px 10px;
+        min-width: 0;
+      }
+      .metric .label {
+        font-size: 0.72rem;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+      }
+      .metric .value {
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font-weight: 600;
+      }
+      .section {
+        font-size: 0.76rem;
+        letter-spacing: 0.09em;
+        text-transform: uppercase;
+        color: var(--muted);
+        margin: 16px 0 7px;
+      }
+      .result-row {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 8px;
+        padding: 7px 1px;
+        border-bottom: 1px solid #1b2a38;
+        font-size: 0.84rem;
+      }
+      .result-row:last-child {
+        border: 0;
+      }
+      .result-row .muted {
+        color: var(--muted);
+      }
+      .valuepair {
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+      }
+      .replay {
+        margin-top: 13px;
+      }
+      .replay pre {
+        margin: 7px 0 0;
+        padding: 10px;
+        background: #080e14;
+        border: 1px solid #20303e;
+        border-radius: 8px;
+        overflow: auto;
+        color: #b7dccc;
+        font:
+          0.78rem/1.45 ui-monospace,
+          SFMono-Regular,
+          Consolas,
+          monospace;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      .copy {
+        font-size: 0.75rem;
+        padding: 4px 8px;
+      }
+      .tablecard {
+        margin-top: 16px;
+      }
+      .tablewrap {
+        overflow: auto;
+        max-height: 440px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.83rem;
+        white-space: nowrap;
+      }
+      th {
+        position: sticky;
+        top: 0;
+        background: #142130;
+        color: var(--muted);
+        font-size: 0.72rem;
+        text-align: right;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        z-index: 1;
+      }
+      th:first-child,
+      td:first-child {
+        text-align: left;
+      }
+      td,
+      th {
+        padding: 9px 12px;
+        border-bottom: 1px solid #20303e;
+        font-variant-numeric: tabular-nums;
+      }
+      tbody tr {
+        cursor: pointer;
+      }
+      tbody tr:hover {
+        background: #172738;
+      }
+      tbody tr.active {
+        background: #18333b;
+        box-shadow: inset 3px 0 var(--accent);
+      }
+      td.statuscell {
+        text-align: left;
+      }
+      .empty {
+        padding: 35px;
+        text-align: center;
+        color: var(--muted);
+      }
+      footer {
+        padding: 14px 2px;
+        color: #72869a;
+        font-size: 0.75rem;
+      }
+      #tooltip {
+        position: fixed;
+        display: none;
+        pointer-events: none;
+        z-index: 5;
+        background: #071018;
+        border: 1px solid #4a657b;
+        border-radius: 8px;
+        padding: 7px 9px;
+        font-size: 0.8rem;
+        box-shadow: var(--shadow);
+      }
+      @media (max-width: 900px) {
+        .layout {
+          grid-template-columns: 1fr;
+        }
+        .wrap {
+          padding-inline: 16px;
+        }
+        header {
+          padding: 24px 16px 15px;
+        }
+        .detailcard {
+          order: 2;
+        }
+      }
+      @media (max-width: 520px) {
+        .cardhead {
+          align-items: flex-start;
+          flex-direction: column;
+        }
+        .grid {
+          gap: 6px;
+        }
+        .inspect {
+          padding: 13px;
+        }
+        .tracebar {
+          align-items: flex-start;
+          flex-direction: column;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1 id="title">Smith chart report</h1>
+      <p id="subtitle"></p>
+    </header>
+    <main class="wrap">
+      <div class="summary" id="summary" aria-live="polite"></div>
+      <div class="layout">
+        <section class="card" aria-label="Smith chart">
+          <div class="cardhead">
+            <h2>Load points · normalized to 50 Ω</h2>
+            <div class="controls">
+              <label for="freq">Frequency</label
+              ><select id="freq" aria-label="Choose frequency"></select>
+            </div>
+          </div>
+          <div class="chartbox">
+            <canvas
+              id="chart"
+              aria-label="Interactive Smith chart; select a point to inspect its tuning results"
+            ></canvas>
+          </div>
+          <div class="legend" id="legend"></div>
+          <div class="tracebar" id="tracebar">
+            <span>Choose a marker to inspect a load.</span><span>Click a marker or a table row.</span>
+          </div>
+        </section>
+        <aside class="card detailcard">
+          <div class="cardhead">
+            <h2>Point inspection</h2>
+            <span id="pointCount" class="pill"></span>
+          </div>
+          <div class="inspect" id="inspect">
+            <div class="empty">Select a point on the chart or in the table.</div>
+          </div>
+        </aside>
+      </div>
+      <section class="card tablecard">
+        <div class="cardhead">
+          <h2>Frequency points</h2>
+          <span class="pill">Click a row to inspect</span>
+        </div>
+        <div class="tablewrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Frequency</th>
+                <th>R Ω</th>
+                <th>X Ω</th>
+                <th>Start SWR</th>
+                <th>Actual SWR</th>
+                <th>Reported</th>
+                <th>Status</th>
+                <th>Flips</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </section>
+      <footer>
+        Actual = lossless network at steady state. Peak values are RF amplitudes across the largest
+        active coil and through the series branch, not switching transients or safe ratings. Flips count
+        changed relay bits from bypass. Limited best excludes masks above the firmware cutoffs.
+        Detector mode interpolates the bench data in √W and rounds to mV. Results outside its range
+        depend on extrapolation. Replay commands run from the project root.
+      </footer>
+    </main>
+    <div id="tooltip"></div>
+    <script>
+      "use strict";
+      const DATA = __DATA__;
+      (() => {
+        const $ = (id) => document.getElementById(id),
+          rows = Array.isArray(DATA.rows) ? DATA.rows : [];
+        const colors = {
+          match: "#75d6a1",
+          costly: "#ffc45e",
+          miss: "#ff727b",
+          false: "#c39cff",
+          impossible: "#8294a7",
+          rejected: "#57d4c2",
+          ok: "#57d4c2",
+        };
+        const labels = {
+          match: "Match",
+          costly: "Costly",
+          miss: "Miss",
+          false: "False report",
+          impossible: "Impossible",
+          rejected: "Rejected",
+          ok: "OK",
+        };
+        const fmt = (n, d = 2) => (Number.isFinite(Number(n)) ? Number(n).toFixed(d) : "—"),
+          val = (n, suffix = "", d = 2) => (Number.isFinite(Number(n)) ? fmt(n, d) + suffix : "—");
+        const esc = (s) => String(s ?? "");
+        $("title").textContent = esc(DATA.title || "Smith chart report");
+        document.title = esc(DATA.title || "Smith chart report");
+        $("subtitle").textContent = esc(DATA.subtitle || "");
+        const frequencies = [...new Set(rows.map((r) => Number(r.khz)).filter(Number.isFinite))].sort(
+          (a, b) => a - b,
+        );
+        const freq = $("freq");
+        frequencies.forEach((f) => {
+          let o = document.createElement("option");
+          o.value = String(f);
+          o.textContent = `${fmt(f, f % 1 ? 3 : 0)} kHz`;
+          freq.append(o);
+        });
+        const counts = {};
+        rows.forEach((r) => (counts[r.status] = (counts[r.status] || 0) + 1));
+        $("summary").replaceChildren(
+          ...[
+            ["Points", rows.length],
+            ["Frequencies", frequencies.length],
+            ...Object.entries(labels)
+              .filter(([k]) => counts[k])
+              .map(([k, v]) => [v, counts[k]]),
+          ].map(([k, v]) => {
+            let p = document.createElement("span");
+            p.className = "pill";
+            p.innerHTML = `${k}: <b>${v}</b>`;
+            return p;
+          }),
+        );
+        $("legend").replaceChildren(
+          ...Object.keys(labels)
+            .filter((k) => counts[k] || k === "match" || k === "miss")
+            .map((k) => {
+              let s = document.createElement("span"),
+                d = document.createElement("i");
+              d.className = "dot";
+              d.style.background = colors[k];
+              s.append(d, document.createTextNode(labels[k]));
+              return s;
+            }),
+        );
+        let selected = null,
+          current = frequencies[0];
+        const canvas = $("chart"),
+          ctx = canvas.getContext("2d"),
+          tip = $("tooltip");
+        const visible = () => rows.filter((r) => Number(r.khz) === current);
+        function gamma(r, x) {
+          let den = (r + 1) ** 2 + x * x;
+          return den ? [(r * r + x * x - 1) / den, (2 * x) / den] : [0, 0];
+        }
+        function renderChart() {
+          const rect = canvas.getBoundingClientRect(),
+            dpr = window.devicePixelRatio || 1,
+            w = rect.width,
+            h = rect.width;
+          canvas.width = Math.round(w * dpr);
+          canvas.height = Math.round(h * dpr);
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.clearRect(0, 0, w, h);
+          let cx = w / 2,
+            cy = h / 2,
+            R = w * 0.455;
+          const xy = (a, b) => [cx + R * a, cy - R * b];
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(cx, cy, R, 0, Math.PI * 2);
+          ctx.clip();
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = "#284052";
+          // Smith resistance circles: constant r, and reactance arcs: constant x.
+          for (let r of [0.2, 0.5, 1, 2, 5]) {
+            let cc = xy(r / (1 + r), 0),
+              rad = R / (1 + r);
+            ctx.beginPath();
+            ctx.arc(cc[0], cc[1], rad, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          for (let x of [0.2, 0.5, 1, 2, 5])
+            for (let sign of [-1, 1]) {
+              let xx = sign * x,
+                cc = xy(1, 1 / xx),
+                rad = R / Math.abs(xx);
+              ctx.beginPath();
+              ctx.arc(cc[0], cc[1], rad, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+          ctx.restore();
+          ctx.strokeStyle = "#668095";
+          ctx.lineWidth = 1.7;
+          ctx.beginPath();
+          ctx.arc(cx, cy, R, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.strokeStyle = "#263b4b";
+          ctx.beginPath();
+          ctx.moveTo(cx - R, cy);
+          ctx.lineTo(cx + R, cy);
+          ctx.stroke();
+          ctx.fillStyle = "#8ba3b6";
+          ctx.font = "11px system-ui";
+          ctx.fillText("+jX", cx - 10, cy - R - 4);
+          ctx.fillText("−jX", cx - 10, cy + R + 12);
+          ctx.fillText("50 Ω", cx - 12, cy - 6);
+          const dot = Math.max(2, Math.min(4.5, w / 165));
+          let pts = [];
+          visible().forEach((r, i) => {
+            let [a, b] = gamma(Number(r.r) / 50, Number(r.x) / 50),
+              [x, y] = xy(a, b);
+            let state = r.status || r.error || "ok";
+            pts.push({ r, i, x, y, state });
+            ctx.beginPath();
+            ctx.arc(x, y, selected === r ? dot + 3 : dot, 0, 2 * Math.PI);
+            ctx.fillStyle = colors[state] || colors.ok;
+            ctx.fill();
+            ctx.lineWidth = selected === r ? 3 : 1.5;
+            ctx.strokeStyle = selected === r ? "#fff" : "#081018";
+            ctx.stroke();
+          });
+          canvas._pts = pts;
+        }
+        function renderTable() {
+          let rs = visible();
+          $("pointCount").textContent = `${rs.length} point${rs.length === 1 ? "" : "s"}`;
+          let body = $("rows");
+          body.replaceChildren(
+            ...rs.map((r) => {
+              let tr = document.createElement("tr");
+              tr.className = selected === r ? "active" : "";
+              let cells = [
+                `${fmt(r.khz, r.khz % 1 ? 3 : 0)} kHz`,
+                fmt(r.r),
+                fmt(r.x),
+                val(r.start, "×"),
+                val(r.actual, "×"),
+                val(r.reported, "×"),
+                labels[r.status] || r.status || r.error || "—",
+                r.flips ?? "—",
+              ];
+              cells.forEach((c, i) => {
+                let td = document.createElement("td");
+                td.textContent = String(c);
+                if (i === 6) td.className = "statuscell";
+                tr.append(td);
+              });
+              tr.onclick = () => select(r);
+              return tr;
+            }),
+          );
+        }
+        function metric(label, value) {
+          let d = document.createElement("div");
+          d.className = "metric";
+          let a = document.createElement("div");
+          a.className = "label";
+          a.textContent = label;
+          let b = document.createElement("div");
+          b.className = "value";
+          b.textContent = value;
+          d.append(a, b);
+          return d;
+        }
+        function config(label, l, c, z, swrv) {
+          let d = document.createElement("div");
+          d.className = "result-row";
+          let a = document.createElement("span");
+          a.textContent = label;
+          let b = document.createElement("span");
+          b.className = "valuepair";
+          b.textContent = `${swrv == null ? "—" : val(swrv, "×")} · L ${l ?? "—"} C ${c ?? "—"} Z ${z ?? "—"}`;
+          d.append(a, b);
+          return d;
+        }
+        function select(r) {
+          selected = r;
+          renderChart();
+          renderTable();
+          let status = r.status || r.error || "ok",
+            badge = document.createElement("span");
+          badge.className = "badge " + status;
+          badge.textContent = labels[status] || status;
+          let title = document.createElement("div");
+          title.className = "selected-title";
+          let h = document.createElement("h3");
+          h.textContent = `${fmt(r.khz, r.khz % 1 ? 3 : 0)} kHz`;
+          title.append(h, badge);
+          let g = document.createElement("div");
+          g.className = "grid";
+          [
+            ["Load R", val(r.r, " Ω")],
+            ["Load X", `${Number(r.x) >= 0 ? "+" : ""}${val(r.x, " Ω")}`],
+            ["Starting SWR", val(r.start, "×")],
+            ["Actual SWR", val(r.actual, ":1", 5)],
+            ["Firmware reports", val(r.reported, ":1", 5)],
+            ["Trials / flips", `${r.attempts} / ${r.flips}`],
+            ["Peak coil voltage", val(r.peak_coil_v, " V", 1)],
+            ["Peak series current", val(r.peak_series_a, " A")],
+          ].forEach((x) => g.append(metric(...x)));
+          let sec = document.createElement("div");
+          sec.className = "section";
+          sec.textContent = "Tuning outcome · SWR · L/C/Z relay bits";
+          let results = document.createElement("div");
+          results.append(
+            config("Firmware actual", r.l, r.c, r.z, r.actual),
+            config("Unrestricted best", r.best_l, r.best_c, r.best_z, r.best),
+            config("Nominal limits best", r.limited_l, r.limited_c, r.limited_z, r.limited),
+          );
+          let inspect = $("inspect");
+          inspect.replaceChildren(title, g, sec, results);
+          if (r.outside) {
+            const warning = document.createElement("p");
+            warning.textContent = `Outside ${["", "forward", "reverse", "both"][r.outside]} detector data during this tune.`;
+            inspect.append(warning);
+          }
+          if (Array.isArray(r.trace) && r.trace.length) {
+            let wrap = document.createElement("div");
+            wrap.className = "tracegraph";
+            let heading = document.createElement("div");
+            heading.className = "section";
+            heading.textContent = "Actual SWR · log scale · gold = threshold";
+            let graph = document.createElement("canvas");
+            graph.style.width = "100%";
+            graph.style.height = "170px";
+            graph.style.aspectRatio = "auto";
+            graph.setAttribute("aria-label", "Trace SWR chart");
+            wrap.append(heading, graph);
+            inspect.append(wrap);
+            let draw = () => {
+              let w = graph.clientWidth,
+                h = 170,
+                dpr = window.devicePixelRatio || 1;
+              graph.width = w * dpr;
+              graph.height = h * dpr;
+              let c = graph.getContext("2d");
+              c.setTransform(dpr, 0, 0, dpr, 0, 0);
+              c.clearRect(0, 0, w, h);
+              let values = r.trace.map((t) => Number(t[3])).filter(Number.isFinite);
+              if (!values.length) {
+                c.fillStyle = "#99aabd";
+                c.fillText("Trace contains no numeric SWR values", 8, 20);
+                return;
+              }
+              const max = Math.max(2, ...values),
+                min = 1;
+              const left = 50,
+                right = 8,
+                top = 10,
+                bottom = 24;
+              const px = (i) => left + (i * (w - left - right)) / (values.length - 1 || 1);
+              const py = (v) => top + (1 - Math.log(v) / Math.log(max)) * (h - top - bottom);
+              c.strokeStyle = "#314659";
+              c.lineWidth = 1;
+              c.beginPath();
+              c.moveTo(left, top);
+              c.lineTo(left, h - bottom);
+              c.lineTo(w - right, h - bottom);
+              c.stroke();
+              c.fillStyle = "#99aabd";
+              c.font = "10px system-ui";
+              c.fillText(max.toPrecision(3), 2, top + 4);
+              c.fillText("1:1", 2, h - bottom);
+              c.fillStyle = "#ffc45e";
+              c.fillRect(left, py(r.threshold), w - left - right, 1);
+              c.beginPath();
+              values.forEach((v, i) => (i ? c.lineTo(px(i), py(v)) : c.moveTo(px(i), py(v))));
+              c.strokeStyle = "#57d4c2";
+              c.stroke();
+              c.fillStyle = "#99aabd";
+              c.fillText("publication 1", left, h - 5);
+              c.textAlign = "right";
+              c.fillText("publication " + values.length, w - right, h - 5);
+            };
+            draw();
+            new ResizeObserver(draw).observe(graph);
+          }
+          if (r.threshold != null) inspect.append(metric("Threshold", val(r.threshold, "×")));
+          if (r.error && r.error !== "ok") {
+            let e = document.createElement("div");
+            e.className = "section";
+            e.textContent = "Result detail";
+            let v = document.createElement("div");
+            v.className = "muted";
+            v.textContent = `Firmware result: ${r.error}`;
+            inspect.append(e, v);
+          }
+          if (r.replay) {
+            let box = document.createElement("div");
+            box.className = "replay";
+            let head = document.createElement("div");
+            head.className = "section";
+            head.textContent = "Replay this point";
+            let pre = document.createElement("pre");
+            pre.textContent = String(r.replay);
+            let copy = document.createElement("button");
+            copy.className = "copy";
+            copy.textContent = "Copy";
+            copy.onclick = async () => {
+              try {
+                await navigator.clipboard.writeText(String(r.replay));
+                copy.textContent = "Copied";
+                setTimeout(() => (copy.textContent = "Copy"), 1200);
+              } catch {
+                copy.textContent = "Copy unavailable";
+              }
+            };
+            box.append(head, copy, pre);
+            inspect.append(box);
+          }
+        }
+        freq.onchange = () => {
+          current = Number(freq.value);
+          const points = visible();
+          const matched = points.filter((p) => ["match", "costly"].includes(p.status)).length;
+          const possible = points.filter((p) => p.best < p.threshold).length;
+          const limited = points.filter((p) => p.limited < p.threshold).length;
+          $("tracebar").textContent =
+            `${matched} verified matches · ${limited} possible within limits · ${possible} possible overall`;
+          select(
+            points.find((p) => p.status === "false") || points.find((p) => p.status === "miss") || points[0],
+          );
+        };
+        canvas.addEventListener("click", (e) => {
+          let b = canvas.getBoundingClientRect(),
+            x = e.clientX - b.left,
+            y = e.clientY - b.top;
+          let pts = canvas._pts || [],
+            hit = pts
+              .map((p) => ({ ...p, d: (p.x - x) ** 2 + (p.y - y) ** 2 }))
+              .filter((p) => p.d < 18 ** 2)
+              .sort((a, b) => a.d - b.d)[0];
+          if (hit) select(hit.r);
+        });
+        canvas.addEventListener("mousemove", (e) => {
+          let b = canvas.getBoundingClientRect(),
+            x = e.clientX - b.left,
+            y = e.clientY - b.top,
+            p = (canvas._pts || [])
+              .map((p) => ({ ...p, d: (p.x - x) ** 2 + (p.y - y) ** 2 }))
+              .filter((p) => p.d < 15 ** 2)
+              .sort((a, b) => a.d - b.d)[0];
+          if (p) {
+            tip.style.display = "block";
+            tip.style.left = `${e.clientX + 12}px`;
+            tip.style.top = `${e.clientY + 12}px`;
+            tip.textContent = `${fmt(p.r.khz, p.r.khz % 1 ? 3 : 0)} kHz · R ${fmt(p.r.r)} Ω · X ${fmt(p.r.x)} Ω · ${labels[p.state] || p.state}`;
+          } else tip.style.display = "none";
+        });
+        canvas.addEventListener("mouseleave", () => (tip.style.display = "none"));
+        new ResizeObserver(renderChart).observe(canvas);
+        freq.value = String(current);
+        freq.onchange();
+      })();
+    </script>
+  </body>
+</html>
