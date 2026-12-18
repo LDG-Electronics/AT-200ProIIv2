@@ -55,6 +55,7 @@ typedef struct {
     unsigned peakMode : 1;
     unsigned scaleMode : 1;
     unsigned powerStatus : 1;
+    unsigned reserved : 1;
 } system_flag_bits_t;
 
 system_flag_bits_t pack_system_flags(void) {
@@ -67,6 +68,7 @@ system_flag_bits_t pack_system_flags(void) {
     flagBits.peakMode = systemFlags.peakMode;
     flagBits.scaleMode = systemFlags.scaleMode;
     flagBits.powerStatus = systemFlags.powerStatus;
+    flagBits.reserved = 0; // save_flags() compares the entire byte
 
     return flagBits;
 }
