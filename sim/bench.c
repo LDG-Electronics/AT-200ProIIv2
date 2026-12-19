@@ -37,7 +37,11 @@ static int slot;
 
 system_time_t get_current_time(void) { return now; }
 void delay_ms(system_time_t ms) { now += ms; }
-void measure_frequency(void) { currentRF.frequency = khz; currentRF.lastFrequencyTime = now; }
+void measure_frequency(void) {
+    currentRF.frequency = khz;
+    currentRF.frequencyFresh = khz > 0 && khz < UINT16_MAX;
+    currentRF.lastFrequencyTime = now;
+}
 void RF_freq_init(void) {}
 void adc_init(void) {}
 void relay_driver_init(void) {}

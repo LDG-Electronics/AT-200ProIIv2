@@ -27,7 +27,12 @@ bool attempt_RF_poll(void) {
     }
     lastAttempt = get_current_time();
 
+    bool wasPresent = currentRF.isPresent;
     poll_RF(); // takes 203 uS
+    if (!wasPresent && RF_is_present()) {
+        // A new transmission doesn't inherit the previous one's cooldown.
+        measure_frequency();
+    }
     return true;
 }
 
@@ -37,11 +42,9 @@ bool attempt_RF_poll(void) {
 #define FREQUENCY_UPDATE_PERIOD 1000 / FREQUENCY_UPDATES_PER_SECOND
 
 bool attempt_frequency_measurement(void) {
-    static system_time_t lastAttempt = 0;
-    if (time_since(lastAttempt) < FREQUENCY_UPDATE_PERIOD) {
+    if (time_since(currentRF.lastFrequencyTime) < FREQUENCY_UPDATE_PERIOD) {
         return false;
     }
-    lastAttempt = get_current_time();
 
     measure_frequency(); // ~2500uS @ 50MHz, ~60000uS @ 1.8MHz
     return true;

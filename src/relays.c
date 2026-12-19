@@ -65,7 +65,20 @@ relays_t unpack_relays(relay_bits_t relayBits) {
     on the front panel.
 */
 int8_t check_if_safe(void) {
-    measure_RF();
+    if (!measure_RF()) {
+        return 0;
+    }
+    // Startup and manual changes can beat the first confirmed RF poll.
+    // Counting takes up to tens of ms; sample power again afterwards.
+    if (!currentRF.frequencyFresh) {
+        measure_frequency();
+        if (!measure_RF()) {
+            return 0;
+        }
+        if (!currentRF.frequencyFresh) {
+            return -1;
+        }
+    }
     calculate_watts_and_swr();
 
     if (currentRF.forwardWatts > 125) {

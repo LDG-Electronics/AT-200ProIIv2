@@ -11,6 +11,13 @@
 /* ************************************************************************** */
 #define SUBMENU_DURATION 2200
 
+// Don't dispatch the same press again as an ordinary front-panel action.
+static void wait_for_release(uint8_t button) {
+    while (btn_is_down(button)) {
+        ui_idle_block();
+    }
+}
+
 void scale_submenu(void) {
     blink_scale(3); // blink for emphasis
     show_scale();   // leave it on the screen
@@ -36,6 +43,7 @@ void scale_submenu(void) {
         ui_idle_block();
     }
     blink_scale(4);
+    wait_for_release(FUNC);
 }
 
 // void auto_submenu(void) {
@@ -90,16 +98,10 @@ void threshold_submenu(void) {
         ui_idle_block();
     }
     blink_thresh(4);
+    wait_for_release(FUNC);
 }
 
 /* -------------------------------------------------------------------------- */
-
-// Don't dispatch the same press again as an ordinary front-panel action.
-static void wait_for_release(uint8_t button) {
-    while (btn_is_down(button)) {
-        ui_idle_block();
-    }
-}
 
 void function_submenu(void) {
     wait_for_release(FUNC);

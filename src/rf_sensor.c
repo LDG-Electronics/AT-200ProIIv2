@@ -41,6 +41,7 @@ void RF_sensor_init(void) {
     // Initialize the Global RF Readings
     clear_currentRF();
     currentRF.frequency = 0;
+    currentRF.frequencyFresh = false;
     currentRF.history = 0;
     currentRF.isPresent = false;
 
@@ -101,8 +102,9 @@ void poll_RF(void) {
         currentRF.isPresent = true;
     }
 
-    if (currentRF.history == 0b00000000) {
+    if (RF_is_absent()) {
         currentRF.isPresent = false;
+        currentRF.frequencyFresh = false;
     }
 }
 
@@ -197,6 +199,7 @@ bool measure_RF(void) {
 
     // Keep raw readings available for reverse calibration even without a carrier.
     if (currentRF.forwardVolts < LOW_POWER_CUTOFF) {
+        currentRF.frequencyFresh = false;
         currentRF.matchQuality = 0.0f;
         currentRF.forwardWatts = 0.0f;
         currentRF.reverseWatts = 0.0f;

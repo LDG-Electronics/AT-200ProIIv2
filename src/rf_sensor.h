@@ -20,7 +20,8 @@ typedef struct {
     float swr;          // SWR, calculated from corrected wattages
     system_time_t lastCalculationTime;
     //
-    uint16_t frequency; // frequency in KHz
+    uint16_t frequency; // retained after unkey for manual store
+    bool frequencyFresh; // usable for switching on this carrier
     system_time_t lastFrequencyTime;
     //
     bool isPresent;

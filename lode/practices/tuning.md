@@ -18,8 +18,10 @@ The [simulator](../../sim/bench.c) calls the search directly. A good search resu
 
 At `012504d` the [one-second timer](../../src/ui/ui_idle_block.c) outlives the carrier. Use a simulated clock starting at 1000 ms with idle calls every millisecond and auto off. Apply 14,200 kHz for 150 ms, silence for 250 ms, then a new frequency for 200 ms. Control: change only the silence to 1,250 ms.
 
-- At 1,800 kHz and 3,400 mV forward, request a manual relay change at the end of the second burst. The short gap allows it (123.08 W from the old band), the long gap refuses (157.43 W). These are firmware estimates, not known physical watts. Also check startup under RF: frequency 0 selects the same nominal 20 m curve. At 3,600 mV startup refuses but indicates the restored selection without ever sending the relay word.
-- Separately, seed a 20 m memory and use 7,100 kHz at 950 mV for the second burst. Change relays, unkey, wait 3.5 s, then call [manual_store](../../src/events.c). The short gap overwrites the 20 m memory. Check both slots, not just successful animation. Preserve intentional post-unkey store when fixing freshness.
+- At 1,800 kHz and 3,400 mV forward, request a manual relay change at the end of the second burst. Expect refusal at both gaps (157.43 W). The short gap used to allow it (123.08 W on the old band). These are firmware estimates, not known physical watts.
+- Separately, seed a 20 m memory with C20 L7 and use 7,100 kHz at 950 mV for the second burst. Set C9 L4, unkey, wait 3.5 s, then call [manual_store](../../src/events.c). Expect the original 20 m memory and C9 L4 on 40 m. A failed counter read must not recycle the previous slot.
+- Request a switch before the first RF poll after confirmed unkey. Raise forward ADC from 950 to 3,400 mV during the 1,800 kHz count. Expect refusal based on the second reading. With RF still present and the counter timing out, also expect refusal. See [startup](power.md) for the retry path.
+- On continuous RF the periodic count still runs at one-second intervals. A band change without confirmed unkey can go undetected until that count. The first count on a new confirmed carrier is synchronous; check real counter latency and display response on the bench.
 
 ## Nested cancellation
 

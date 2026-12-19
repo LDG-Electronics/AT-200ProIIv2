@@ -200,6 +200,7 @@ void measure_frequency(void) {
         if (result == 0) {
             currentRF.lastFrequencyTime = get_current_time();
             currentRF.frequency = UINT16_MAX;
+            currentRF.frequencyFresh = false;
             return;
         }
         tempPeriod += result;
@@ -208,7 +209,9 @@ void measure_frequency(void) {
     tempPeriod /= NUM_OF_PERIOD_SAMPLES;
 
     currentRF.lastFrequencyTime = get_current_time();
-    currentRF.frequency = (uint16_t)(MAGIC_FREQUENCY_NUMBER / tempPeriod);
+    uint32_t khz = MAGIC_FREQUENCY_NUMBER / tempPeriod;
+    currentRF.frequencyFresh = khz > 0 && khz < UINT16_MAX;
+    currentRF.frequency = currentRF.frequencyFresh ? (uint16_t)khz : UINT16_MAX;
 
     LOG_INFO({ printf("frequency: %u\r\n", currentRF.frequency); });
 }

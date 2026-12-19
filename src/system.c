@@ -154,9 +154,12 @@ void startup(void) {
 
     // only do things if the power is on
     if (systemFlags.powerStatus == 1) {
-        // Push out the initial relay settings
-        if (put_relays(currentRelays[systemFlags.antenna]) == -1) {
-            // TODO: what do we do on relayerror?
+        // Until the first word goes out, the restored settings don't
+        // describe the hardware. Keep the normal UI and auto-tune out.
+        while (put_relays(read_current_relays()) == -1) {
+            play_animation(&toggle_inner_leds[0]);
+            // No idle polling during the warning: the carrier may have changed.
+            currentRF.frequencyFresh = false;
         }
 
         // initialize the display
