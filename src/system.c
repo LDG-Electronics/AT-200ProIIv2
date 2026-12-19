@@ -143,7 +143,10 @@ void startup(void) {
     system_init();
     OS_init();
 
-    check_hardware_reset_flags(); // should be after OS_init(), so logging is on
+#if defined DEVELOPMENT
+    // This diagnostic traps after logging. Production must continue startup.
+    check_hardware_reset_flags();
+#endif
 
     application_init();
 
