@@ -23,6 +23,13 @@ At `012504d` the [one-second timer](../../src/ui/ui_idle_block.c) outlives the c
 - Request a switch before the first RF poll after confirmed unkey. Raise forward ADC from 950 to 3,400 mV during the 1,800 kHz count. Expect refusal based on the second reading. With RF still present and the counter timing out, also expect refusal. See [startup](power.md) for the retry path.
 - On continuous RF the periodic count still runs at one-second intervals. A band change without confirmed unkey can go undetected until that count. The first count on a new confirmed carrier is synchronous; check real counter latency and display response on the bench.
 
+## Refused manual switches
+
+Host replays at `d5c906d`, not hardware measurements. Simulate the detector; don't key high power to exercise the interlock.
+
+- Hold 14,200 kHz at 3,600 mV forward for 300 ms of idle, then hold CUP for 880 ms from bypass. The [relay handler](../../src/ui/ui_relay_button.c) gets refused and plays four 200 ms warnings without idle polling. Drop RF at +100 ms and resume at +600 ms on 1,800 kHz at 3,400 mV. With 1 ms per idle call and zero display I/O time the retry publishes C1 L0 at +801 ms: `frequencyFresh` survived the entire gap. The [interlock](../../src/relays.c) uses 123.08 W instead of 157.43 W. Invalidating the count after the warning in a scratch control prevents the switch while still allowing 14,200 kHz at 3,400 mV. Check other polling gaps too.
+- On each port start at C21 L2 Z1. Tap TUNE to bypass, tap CUP to reach C1 L0 Z0, and let idle save. Apply 14,200 kHz at 3,600 mV, with and without another 110 ms TUNE press. The refused press sends no word but [set_bypass_on](../../src/events.c) overwrites `preBypassRelays` before checking acceptance. Unkey, idle 500 ms, tap CDN to reach zero, save, reset RAM, load flags and tap TUNE. Without the refused press the port restores C21 L2 Z1; with it, C1 L0 Z0. Compare both restore targets, not just the physical word at refusal.
+
 ## Nested cancellation
 
 For the [nested menus](../../src/ui/ui_submenus.c) use the button replay clock above: FUNC 100–195 ms, LUP or LDN 240–420 ms, cancel with FUNC 1200–2100 ms, ANT 2600–2820 ms. At `012504d` cancellation reopens FUNC and ANT changes Z. Ending cancel at 1410 ms instead switches antennas as expected.
