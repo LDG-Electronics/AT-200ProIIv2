@@ -229,6 +229,8 @@ void relay_button_hold(void) {
                 // push our relays out to the hardware
                 if (put_relays(relays) == -1) {
                     repeat_animation(&toggle_inner_leds[0], 4);
+                    // We couldn't poll for an unkey during the warning.
+                    currentRF.frequencyFresh = false;
                 }
 
                 if (triggerCount < UINT8_MAX) {

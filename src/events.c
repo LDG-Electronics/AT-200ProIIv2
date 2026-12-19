@@ -16,11 +16,10 @@
 /* ************************************************************************** */
 
 void set_bypass_on(void) {
-    // save current relays into preBypassRelays
-    preBypassRelays[systemFlags.antenna] = read_current_relays();
+    relays_t original = read_current_relays();
 
-    if (put_relays(bypassRelays) == -1) {
-        // TODO: what do we do on relayerror?
+    if (put_relays(bypassRelays) == 0) {
+        preBypassRelays[systemFlags.antenna] = original;
     }
 }
 
