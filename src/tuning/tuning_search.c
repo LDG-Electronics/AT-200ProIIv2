@@ -228,29 +228,48 @@ static match_t C_zip(tuning_errors_t *errors, relays_t relays, match_t bestMatch
     return match;
 }
 
-match_t test_z(tuning_errors_t *errors, match_t bestMatch, uint8_t z, bool retry) {
-    // --------------------------------------------------
-    // return early if there's already an error
+// Give each side the same three probes and its own starting score.
+static match_t test_z(tuning_errors_t *errors, uint8_t z) {
+    match_t match = new_match();
     if (errors->any) {
-        return bestMatch;
+        return match;
     }
-    // --------------------------------------------------
 
     LOG_TRACE({ println("test_z"); });
 
-    // prepare a new relay object
     relays_t relays;
     relays.all = 0;
     relays.z = z;
-    match_t match = bestMatch;
 
-    // draw a diagonal line
     match = LC_zip(errors, relays, match);
+    match = L_zip(errors, relays, match, 3);
+    match = L_zip(errors, relays, match, 7);
+
+    LOG_INFO({
+        print_comparison_count();
+        println("");
+    });
+
+    return match;
+}
+
+// The other side has to beat the match we've already found.
+match_t retry_other_z(tuning_errors_t *errors, match_t bestMatch) {
+    if (errors->any) {
+        return bestMatch;
+    }
+
+    LOG_TRACE({ println("retry_other_z"); });
+
+    relays_t relays;
+    relays.all = 0;
+    relays.z = !bestMatch.relays.z;
+    match_t match = LC_zip(errors, relays, bestMatch);
 
     // At L=0 both Z settings look identical. If we came back to try
     // high Z again, look for low L and lots of C instead of drawing
     // the same vertical line that missed it the first time.
-    if (retry && z) {
+    if (relays.z) {
         match = C_zip(errors, relays, match, 2);
     } else {
         match = L_zip(errors, relays, match, 3);
@@ -273,8 +292,8 @@ match_t test_z(tuning_errors_t *errors, match_t bestMatch, uint8_t z, bool retry
 match_t hiloz_tune(tuning_errors_t *errors) {
     LOG_TRACE({ println("hiloz_tune"); });
 
-    match_t lozMatch = test_z(errors, new_match(), 0, false);
-    match_t hizMatch = test_z(errors, new_match(), 1, false);
+    match_t lozMatch = test_z(errors, 0);
+    match_t hizMatch = test_z(errors, 1);
 
     // return early if there are any errors
     if (errors->any) {

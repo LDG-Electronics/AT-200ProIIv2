@@ -80,7 +80,7 @@ tuning_errors_t full_tune(void) {
 
     // maybe we have the wrong Z
     if (bestMatch.relays.inds < 3 || bestMatch.relays.caps < 3) {
-        bestMatch = test_z(&errors, bestMatch, !bestMatch.relays.z, true);
+        bestMatch = retry_other_z(&errors, bestMatch);
     }
 
     //

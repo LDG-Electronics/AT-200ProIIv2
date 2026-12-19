@@ -26,7 +26,7 @@ extern match_t capacitor_sweep(tuning_errors_t *errors, match_t bestMatch,
                                uint8_t width);
 
 //
-extern match_t test_z(tuning_errors_t *errors, match_t bestMatch, uint8_t z, bool retry);
+extern match_t retry_other_z(tuning_errors_t *errors, match_t bestMatch);
 
 //
 extern match_t hiloz_tune(tuning_errors_t *errors);
