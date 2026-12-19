@@ -14,6 +14,17 @@ The [simulator](../../sim/bench.c) calls the search directly. A good search resu
 - Let the ISR release TUNE between dispatch and the [hold loop](../../src/ui/ui_tune_button.c). Zero iterations must do nothing. With auto enabled, introduce 10 W at SWR 3:1 after 100 ms of a 500 or 850 ms hold. Model a 500 ms successful search. Expect one memory request on release, no bypass or second request. Also check short, full and cancel holds.
 - In the [idle scheduler](../../src/ui/ui_idle_block.c), keep a bad match after the first auto request. Drop one through seven whole RF polls below the floor, then resume: no second request. Eight consecutive misses confirm absence and allow a new request when RF returns. `!RF_is_present()` includes mixed histories.
 
+## Two-carrier replay
+
+At `012504d` the [one-second timer](../../src/ui/ui_idle_block.c) outlives the carrier. Use a simulated clock starting at 1000 ms with idle calls every millisecond and auto off. Apply 14,200 kHz for 150 ms, silence for 250 ms, then a new frequency for 200 ms. Control: change only the silence to 1,250 ms.
+
+- At 1,800 kHz and 3,400 mV forward, request a manual relay change at the end of the second burst. The short gap allows it (123.08 W from the old band), the long gap refuses (157.43 W). These are firmware estimates, not known physical watts. Also check startup under RF: frequency 0 selects the same nominal 20 m curve. At 3,600 mV startup refuses but indicates the restored selection without ever sending the relay word.
+- Separately, seed a 20 m memory and use 7,100 kHz at 950 mV for the second burst. Change relays, unkey, wait 3.5 s, then call [manual_store](../../src/events.c). The short gap overwrites the 20 m memory. Check both slots, not just successful animation. Preserve intentional post-unkey store when fixing freshness.
+
+## Nested cancellation
+
+For the [nested menus](../../src/ui/ui_submenus.c) use the button replay clock above: FUNC 100–195 ms, LUP or LDN 240–420 ms, cancel with FUNC 1200–2100 ms, ANT 2600–2820 ms. At `012504d` cancellation reopens FUNC and ANT changes Z. Ending cancel at 1410 ms instead switches antennas as expected.
+
 ## Interrupted search
 
 Drive [request_full_tune and request_memory_tune](../../src/events.c), not just `full_tune()`. Snapshot before recall: a rejected memory can move the relays before the full search begins. Every successful [put_relays](../../src/relays.c) changes the settings that idle will save.
