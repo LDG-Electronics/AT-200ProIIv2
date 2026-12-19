@@ -36,6 +36,8 @@ const json_node_t rfUpdate[] = {
     {nControl, "\e"},
 };
 
+// FIXME(ari): These addresses always report ANT1, even when put_relays()
+// just changed ANT2 (currentRelays[0]).
 const json_node_t relaysUpdate[] = {
     {nKey, "relays"},              //
     {nControl, "{"},               //
@@ -140,6 +142,8 @@ void respond(json_buffer_t *buf) {
             put_relays(relays);
             send_relay_update();
             break;
+        // FIXME(ari): cup and lup compare against relay counts (7), not the
+        // maximum codes (127), so neither can increment from 7 to 8.
         case hash_cup:
             if (relays.caps < NUM_OF_CAPACITORS) {
                 relays.caps++;
