@@ -7,9 +7,10 @@ build_settings:
   # The meter's DAC driver uses DAC1CONbits/DAC1DATL, absent on K42.
   development:
     skip_rules:
-      - 'src/peripherals/src/dac\.c$'
-      - 'src/os/(records|tasks)\.c$'
-      - 'src/peripherals/src/spi\.c$'
+      - src/peripherals/src/dac.c
+      - src/peripherals/src/spi.c
+      - src/os/records.c
+      - src/os/tasks.c
     processor: 18LF57K42
     programmer: Pickit4
     defines:
@@ -27,14 +28,16 @@ build_settings:
       # - USB_ENABLED
     
     skip_rules:
-      - 'src/peripherals/src/dac\.c$'
-      - 'src/os/(records|tasks)\.c$'
-      - 'src/peripherals/src/spi\.c$'
+      - src/peripherals/src/dac.c
+      - src/peripherals/src/spi.c
+      - src/os/records.c
+      - src/os/tasks.c
       # No console or USB in release. UART instances retain their ISRs and rings.
-      - 'src/os/(serial_port|usb_port)\.c$'
-      - 'src/peripherals/src/uart[1-5]?\.c$'
-      - src/shellcommands/*
-      - src/os/shell/*
-      - src/os/json/*
-      - src/os/judi/*
-      - src/usb/*
+      - src/os/serial_port.c
+      - src/os/usb_port.c
+      - src/peripherals/src/uart*.c
+      - src/shellcommands/**
+      - src/os/shell/**
+      - src/os/json/**
+      - src/os/judi/**
+      - src/usb/**
