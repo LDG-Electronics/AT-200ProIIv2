@@ -1,5 +1,7 @@
 #include "tuning_memories.h"
+#include "flags.h"
 #include "nvm_table.h"
+#include "rf_sensor.h"
 #include "os/logging.h"
 #include "relay_driver.h"
 #include "relays.h"
@@ -100,23 +102,26 @@ void tuning_memories_init(void) {
 
 /* ************************************************************************** */
 
-// Recall
-relays_t recall_memory(uint16_t slot) {
-    // get the raw memory
-    table_entry_t memory = nvm_table_read(slot);
+// The frequency must belong to this slot. This rejects both the initial
+// 0000 and an erased FFFF without reserving a relay pattern for 'empty'.
+bool recall_memory(uint16_t slot, relays_t *relays) {
+    table_entry_t memory = nvm_table_read(systemFlags.antenna, slot);
+    uint16_t frequency = memory.contents[2] | ((uint16_t)memory.contents[3] << 8);
+    if (slot >= NUMBER_OF_TABLE_ENTRIES || memory_slot_for_khz(frequency) != slot) {
+        return false;
+    }
 
-    // unpack the memory contents
     relay_bits_t relayBits;
     relayBits.bot = memory.contents[0];
     relayBits.top = memory.contents[1];
-    relays_t relays = unpack_relays(relayBits);
+    *relays = unpack_relays(relayBits);
 
     LOG_DEBUG({
-        print_relays(relays);
+        print_relays(*relays);
         printf(" recalled from: %u", slot);
         println("");
     });
-    return relays;
+    return true;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -129,12 +134,15 @@ void store_memory(uint16_t slot, relays_t relays) {
         println("");
     });
 
-    // pack the memory
+    // Search candidates don't necessarily carry the selected antenna bit.
+    // Use the same physical port for full tunes and front-panel saves.
+    relays.ant = systemFlags.antenna;
     relay_bits_t relayBits = pack_relays(relays);
-    table_entry_t memory = new_table_entry();
+    table_entry_t memory;
     memory.contents[0] = relayBits.bot;
     memory.contents[1] = relayBits.top;
+    memory.contents[2] = (uint8_t)currentRF.frequency;
+    memory.contents[3] = (uint8_t)(currentRF.frequency >> 8);
 
-    // write the memory to the array
-    nvm_table_write(slot, memory);
+    nvm_table_write(systemFlags.antenna, slot, memory);
 }

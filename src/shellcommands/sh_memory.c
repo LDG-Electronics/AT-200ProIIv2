@@ -1,3 +1,4 @@
+#include "flags.h"
 #include "nvm_table.h"
 #include "os/serial_port.h"
 #include "shell_command_processor.h"
@@ -48,7 +49,7 @@ void sh_memory(int argc, char **argv) {
             uint16_t slot = atoi(argv[2]);
 
             // read the memory at that address
-            print_table_entry(nvm_table_read(slot));
+            print_table_entry(nvm_table_read(systemFlags.antenna, slot));
             println("");
 
             return;
@@ -71,7 +72,7 @@ void sh_memory(int argc, char **argv) {
             entry.contents[0] = data;
             entry.contents[1] = data;
 
-            nvm_table_write(slot, entry);
+            nvm_table_write(systemFlags.antenna, slot, entry);
 
             return;
         }

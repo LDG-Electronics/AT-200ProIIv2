@@ -77,6 +77,9 @@ class BenchTests(unittest.TestCase):
             self.assertLess(row['actual'], 1.5)
         self.assertEqual(len({(r['l'], r['c'], r['z']) for r in rows}), 4)
 
+    def test_memory_banks(self):
+        subprocess.run([self.binary, '--test-memory'], check=True, timeout=10)
+
     def test_high_z_retry(self):
         # The initial Z probes tie at L=0, C=7. Repeating them on the
         # retry stranded this load at 1.541:1 despite a 1.011:1 match.

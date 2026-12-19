@@ -3,6 +3,7 @@
 
 #include "memory_map.h"
 #include "relays.h"
+#include <stdbool.h>
 #include <stdint.h>
 
 /* ************************************************************************** */
@@ -15,8 +16,8 @@ extern void tuning_memories_init(void);
 // Logged lookup; returns INVALID_MEMORY_SLOT for an unmapped frequency.
 extern uint16_t find_memory_slot(uint16_t frequency);
 
-// Recall
-extern relays_t recall_memory(uint16_t slot);
+// A saved bypass is valid even when all relay bits are zero.
+extern bool recall_memory(uint16_t slot, relays_t *relays);
 
 // Store
 extern void store_memory(uint16_t slot, relays_t relays);

@@ -14,7 +14,7 @@ SIM = Path(__file__).resolve().parent
 ROOT = SIM.parent
 BANDS = (1900, 3750, 7100, 10125, 14200, 18100, 21200, 24940, 28400, 50100)
 THRESHOLDS = (1.5, 1.7, 2.0, 2.5)
-SOURCES = ['sim/bench.c', 'sim/oracle.c', 'src/calibration.c', 'src/relays.c',
+SOURCES = ['sim/bench.c', 'sim/flash.c', 'sim/oracle.c', 'src/calibration.c', 'src/relays.c',
            'src/tuning/memory_map.c', 'src/tuning/tuning_memories.c',
            'src/tuning/tuning_utils.c']  # bench.c includes the two search callers for tracing
 

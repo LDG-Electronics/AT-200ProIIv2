@@ -169,33 +169,21 @@ tuning_errors_t memory_tune(void) {
 
     LOG_DEBUG({ printf("frequency: %u KHz\r\n", currentRF.frequency); });
 
-    // Create and initialize local storage for recalled memories
     relays_t memoryBuffer[NUM_OF_MEMORIES];
-    for (uint8_t i = 0; i < NUM_OF_MEMORIES; i++) {
-        memoryBuffer[i].all = 0;
-    }
-
-    // Use this to count how many memories are recalled
     uint8_t memoriesFound = 0;
-
-    relays_t tempRelays = recall_memory(slot);
-    if (tempRelays.all != 0) {
-        memoryBuffer[memoriesFound++] = tempRelays;
+    if (recall_memory(slot, &memoryBuffer[0])) {
+        memoriesFound++;
     }
 
     for (uint16_t offset = 1; offset <= MAXIMUM_ATTEMPTS && memoriesFound < NUM_OF_MEMORIES; offset++) {
-        if (slot + offset < NUMBER_OF_TABLE_ENTRIES) {
-            tempRelays = recall_memory(slot + offset);
-            if (tempRelays.all != 0) {
-                memoryBuffer[memoriesFound++] = tempRelays;
-            }
+        if (slot + offset < NUMBER_OF_TABLE_ENTRIES &&
+            recall_memory(slot + offset, &memoryBuffer[memoriesFound])) {
+            memoriesFound++;
         }
 
-        if (slot >= offset && memoriesFound < NUM_OF_MEMORIES) {
-            tempRelays = recall_memory(slot - offset);
-            if (tempRelays.all != 0) {
-                memoryBuffer[memoriesFound++] = tempRelays;
-            }
+        if (slot >= offset && memoriesFound < NUM_OF_MEMORIES &&
+            recall_memory(slot - offset, &memoryBuffer[memoriesFound])) {
+            memoriesFound++;
         }
     }
 

@@ -6,6 +6,7 @@
 #include <string.h>
 #include "flags.h"
 #include "tuning.h"
+#include "tuning_memories.h"
 #include "nvm_table.h"
 #include "curves.h"
 
@@ -40,10 +41,11 @@ void measure_frequency(void) { currentRF.frequency = khz; currentRF.lastFrequenc
 void RF_freq_init(void) {}
 void adc_init(void) {}
 void relay_driver_init(void) {}
-void nvm_table_init(void) {}
-table_entry_t new_table_entry(void) { return (table_entry_t){0}; }
-table_entry_t nvm_table_read(uint16_t address) { (void)address; return new_table_entry(); }
-void nvm_table_write(uint16_t address, table_entry_t entry) { (void)entry; slot = address; }
+
+static void observe_store(uint16_t index, relays_t relays) {
+    slot = index;
+    store_memory(index, relays);
+}
 
 // The Alpha reads incident watts in both sweeps (tuner reversed for rev.json).
 // Interpolate mV against RF amplitude. Anchor at zero; extend the last segment
@@ -177,7 +179,9 @@ static void print_walk(void) {
 #include "tuning_search.c"
 #undef LOG_LEVEL
 #define LOG_LEVEL tune_log_level
+#define store_memory observe_store
 #include "tuning.c"
+#undef store_memory
 #undef LOG_LEVEL
 #undef compare_matches
 
@@ -192,7 +196,85 @@ static const char *result(tuning_errors_t e) {
     return e.any ? "unknown" : "ok";
 }
 
+// Reset the radio and RAM between calls. Flash alone carries the solution.
+static void tune_port(unsigned ant, double complex impedance, bool recall) {
+    now = 1;
+    RF_sensor_init();
+    relays_init();
+    systemFlags = (system_flags_t){.powerStatus = 1, .antenna = ant};
+    last.bits = 0;
+    last.ant = ant;
+    load = impedance;
+    settle(last);
+    tuning_errors_t error = recall ? memory_tune() : full_tune();
+    if (error.any) fprintf(stderr, "ANT%u %s: %s, SWR %.4f\n", 2-ant,
+                           recall ? "recall" : "save", result(error), actual);
+    assert(!error.any && actual < 1.5 && last.ant == ant);
+    if (recall) assert(comparisonCount == 1);
+}
+
+// Fill both banks before reading either. Every slot and port gets a distinct
+// relay word, including an all-zero bypass on ANT2 at slot zero.
+static void test_all_slots(void) {
+    for (unsigned pass = 0; pass < 2; ++pass) {
+        for (unsigned ant = 0; ant < 2; ++ant) {
+            systemFlags.antenna = ant;
+            unsigned index = 0;
+            for (unsigned freq = 1; freq < 55000; ++freq) {
+                if (find_memory_slot(freq) != index) continue;
+                relays_t expected = {.caps = index & 127, .inds = index >> 7,
+                                     .z = ant, .ant = ant};
+                if (!pass) {
+                    currentRF.frequency = freq;
+                    store_memory(index, expected);
+                } else {
+                    relays_t got;
+                    assert(recall_memory(index, &got) && got.all == expected.all);
+                    table_entry_t raw = nvm_table_read(ant, index);
+                    assert((raw.contents[2] | (raw.contents[3] << 8)) == freq);
+                }
+                ++index;
+            }
+            assert(index == NUMBER_OF_TABLE_ENTRIES);
+        }
+    }
+
+    relays_t got;
+    assert(!recall_memory(NUMBER_OF_TABLE_ENTRIES, &got));
+    assert(!recall_memory(INVALID_MEMORY_SLOT, &got));
+    nvm_table_write(1, 0, nvm_table_read(1, 1));
+    assert(!recall_memory(0, &got));  // valid frequency, wrong slot
+    table_entry_t erased;
+    memset(&erased, 0xff, sizeof erased);
+    nvm_table_write(1, 0, erased);
+    assert(!recall_memory(0, &got));
+}
+
+static void test_memory(void) {
+    khz = 14200;
+    band = decode_frequency_to_band_index(khz);
+    omega = 2 * acos(-1.0) * 1000 * khz;
+    watts = 10;
+    input_z = 1;
+    double complex ant1 = 31.723069 + 4.778947*I, ant2 = 30 - 40*I;
+    for (measured = 0; measured <= 1; ++measured) {
+        tune_port(1, ant1, false);
+        tune_port(0, ant2, false);
+        tune_port(1, ant1, true);
+        tune_port(0, ant2, true);
+        tune_port(0, 50, false);
+        tune_port(0, 50, true);
+        assert(!last.inds && !last.caps && !last.z);
+        tune_port(1, ant1, true);
+    }
+}
+
 int main(int argc, char **argv) {
+    if (argc == 2 && !strcmp(argv[1], "--test-memory")) {
+        test_memory();
+        test_all_slots();
+        return 0;
+    }
     if (argc == 2 && !strcmp(argv[1], "--axes")) {
         double largest;
         for (unsigned code = 0; code <= MAX_INDUCTORS; ++code)
