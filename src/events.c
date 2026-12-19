@@ -123,6 +123,8 @@ bool set_power_on(void) {
 bool set_power_off(void) {
     // Power off physically bypasses ANT2 (index 0), regardless of the selected
     // antenna. Preserve the bank and bypass flag that put_relays() updates.
+    // A panel request starts on; startup can already be off.
+    uint8_t previousPower = systemFlags.powerStatus;
     uint8_t selected = systemFlags.antenna;
     relays_t ant2Relays = currentRelays[0];
     uint8_t ant2Bypass = systemFlags.bypassStatus[0];
@@ -133,7 +135,7 @@ bool set_power_off(void) {
     systemFlags.antenna = selected;
 
     if (!success) {
-        systemFlags.powerStatus = 1;
+        systemFlags.powerStatus = previousPower;
         return false;
     }
 

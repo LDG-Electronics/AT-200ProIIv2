@@ -1,4 +1,5 @@
 #include "display.h"
+#include "events.h"
 #include "flags.h"
 #include "os/buttons.h"
 #include "os/judi/judi.h"
@@ -162,9 +163,9 @@ void startup(void) {
         update_status_LEDs();
         play_animation(&right_crawl[0]);
     } else {
-        if (put_relays(bypassRelays) == -1) {
-            // TODO: what do we do on relayerror?
-        }
+        // Stay off even if RF prevents switching. Don't overwrite the
+        // selected antenna's restored match with the physical off state.
+        set_power_off();
     }
 }
 

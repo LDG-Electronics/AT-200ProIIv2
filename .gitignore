@@ -2,6 +2,7 @@
 build/**
 obj/**
 docs/**
+lode/tmp/
 
 # ignore stupid log file outputs from pk3cmd.exe
 log.0
