@@ -11,4 +11,5 @@ keywords: [power, flash, submodules]
 - Keep `currentRF.frequency` after unkey for manual store, but don't trust it for switching without `frequencyFresh`. The [idle loop](../../src/ui/ui_idle_block.c) counts each confirmed new carrier; [relay requests](../../src/relays.c) can arrive earlier. [Two-carrier replay](tuning.md).
 - Invalidate `frequencyFresh` before retrying after a [blocking relay warning](tuning.md). An entire unkey and band change can fit inside the animation.
 - Keep each [flash bank](../../src/tuning/nvm_table.c) padded to whole erase rows. Inspect both XC8 maps and reset vectors after layout changes: the linker can put startup code in unreserved tail bytes.
+- Check both XC8 maps when adding a library. Even uncalled code can reserve RAM (`sh_records` kept a 50-byte local in release). Exclude whole unused modules in [profile skip rules](../../project.yaml); keep the development `USB_ENABLED` opt-in buildable.
 - Publish shared fixes in the owning submodule first. Update only this product's pins; leave other products' checkouts and pins alone. [Ownership](../lode-map.md).
