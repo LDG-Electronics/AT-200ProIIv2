@@ -94,10 +94,15 @@ void threshold_submenu(void) {
 
 /* -------------------------------------------------------------------------- */
 
-void function_submenu(void) {
-    while (btn_is_down(FUNC)) {
+// Don't dispatch the same press again as an ordinary front-panel action.
+static void wait_for_release(uint8_t button) {
+    while (btn_is_down(button)) {
         ui_idle_block();
     }
+}
+
+void function_submenu(void) {
+    wait_for_release(FUNC);
 
     delay_ms(50);
     play_interruptable_animation(&arrow_up[0]);
@@ -109,32 +114,35 @@ void function_submenu(void) {
         if (btn_is_down(CUP)) {
             toggle_peak();
             show_peak();
+            wait_for_release(CUP);
             return;
         }
         if (btn_is_down(LUP)) {
             scale_submenu();
+            wait_for_release(LUP);
             return;
         }
         if (btn_is_down(CDN)) {
             // auto_submenu();
             toggle_auto();
             blink_auto(4); // blink for emphasis
+            wait_for_release(CDN);
             return;
         }
         if (btn_is_down(LDN)) {
             threshold_submenu();
+            wait_for_release(LDN);
             return;
         }
         if (btn_is_down(ANT)) {
             toggle_hiloz();
             blink_HiLoZ(4);
+            wait_for_release(ANT);
             return;
         }
         if (btn_is_down(TUNE)) {
             manual_store();
-            while (btn_is_down(TUNE)) {
-                ui_idle_block();
-            }
+            wait_for_release(TUNE);
             return;
         }
 
@@ -155,8 +163,6 @@ void function_submenu(void) {
 
         ui_idle_block();
     }
-    while (btn_is_down(FUNC)) {
-        ui_idle_block();
-    }
+    wait_for_release(FUNC);
     play_animation(&arrow_down[0]);
 }

@@ -35,7 +35,8 @@
     |---**---|
 */
 void tune_hold(void) {
-    system_time_t elapsedTime;
+    // The button ISR can see the release before our first iteration.
+    system_time_t elapsedTime = 0;
     system_time_t startTime = get_current_time();
 
     while (btn_is_down(TUNE)) {
@@ -53,6 +54,8 @@ void tune_hold(void) {
             display_clear();
         }
 
+        // Don't let an automatic search run across the release of TUNE.
+        disable_auto_tuning();
         ui_idle_block();
     }
 

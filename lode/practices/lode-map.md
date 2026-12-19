@@ -7,3 +7,4 @@ keywords: [practices, regressions]
 
 - [Critical traps](critical.md)
 - [Power-cycle regression](power.md)
+- [Panel gestures, carrier rearm and interrupted tuning](tuning.md)

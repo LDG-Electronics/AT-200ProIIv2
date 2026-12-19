@@ -146,7 +146,27 @@ bool set_power_off(void) {
 
 /* -------------------------------------------------------------------------- */
 
+static void finish_tune(tuning_errors_t errors, relays_t original) {
+    disable_bargraph_updates();
+    skip_next_peak_decay();
+    set_RADIO_CMD_PIN(0);
+
+    // A completed search owns its best match, even above threshold. An
+    // interrupted one mustn't leave a trial setting for save_flags().
+    if (errors.any && !errors.badMatch && read_current_relays().all != original.all) {
+        if (put_relays(original) == -1) {
+            // The interlock wins. Report the refusal, not the earlier error.
+            errors = no_errors();
+            errors.relayError = 1;
+        }
+    }
+    tuning_followup_animation(errors);
+}
+
 void request_memory_tune(void) {
+    // One snapshot covers recall and any subsequent full search.
+    relays_t original = read_current_relays();
+
     // key the radio
     set_RADIO_CMD_PIN(1);
 
@@ -161,27 +181,14 @@ void request_memory_tune(void) {
         errors = full_tune();
     }
 
-    disable_bargraph_updates();
-    skip_next_peak_decay();
-
-    // unkey the radio
-    set_RADIO_CMD_PIN(0);
-    tuning_followup_animation(errors);
+    finish_tune(errors, original);
 }
 
 void request_full_tune(void) {
-    // key the radio
+    relays_t original = read_current_relays();
     set_RADIO_CMD_PIN(1);
-
     enable_bargraph_updates();
 
-    // do the thing
     tuning_errors_t errors = full_tune();
-
-    disable_bargraph_updates();
-    skip_next_peak_decay();
-
-    // unkey the radio
-    set_RADIO_CMD_PIN(0);
-    tuning_followup_animation(errors);
+    finish_tune(errors, original);
 }

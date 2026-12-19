@@ -187,8 +187,9 @@ void ui_idle_block(void) {
         }
     }
 
-    if (!RF_is_present()) {
-        enable_auto_tuning(); // reset when radio is unkeyed
+    // A mixed history is neither a new carrier nor a confirmed unkey.
+    if (RF_is_absent()) {
+        enable_auto_tuning();
     }
 
     // ~4000uS

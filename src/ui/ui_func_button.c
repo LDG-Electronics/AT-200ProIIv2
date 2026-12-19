@@ -67,15 +67,21 @@ void func_hold(void) {
 
         // Immediately exit if RF is detected
         if (RF_is_present()) {
-            display_clear();
-            return;
+            break;
         }
 
         ui_idle_block();
     }
-    if (!pressedOtherButton) {
+    if (!pressedOtherButton && !RF_is_present()) {
         function_submenu();
     }
 
     display_clear();
+    if (pressedOtherButton) {
+        // Releasing FUNC first mustn't turn a preview into a relay change.
+        while (btn_is_down(CUP) || btn_is_down(CDN) || btn_is_down(LUP) ||
+               btn_is_down(LDN) || btn_is_down(ANT)) {
+            ui_idle_block();
+        }
+    }
 }
