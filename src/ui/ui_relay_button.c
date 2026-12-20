@@ -22,11 +22,12 @@ typedef enum {
 
 // WARNING - Dragons incoming
 #define BLINK_INTERVAL 100
+static bool upperBarIsBlinking = false;
+static bool lowerBarIsBlinking = false;
+
 static display_frame_t relay_animation_handler(int8_t capResult, int8_t indResult) {
     static system_time_t previousBlinkTime = 0;
     static uint8_t blinkFrame = 0xff;
-    static bool upperBarIsBlinking = false;
-    static bool lowerBarIsBlinking = false;
     static uint8_t upperBarBlinkCount = 0;
     static uint8_t lowerBarBlinkCount = 0;
 
@@ -269,5 +270,8 @@ void relay_button_hold(void) {
 
         ui_idle_block();
     }
+    // An interrupting button can end the session before six transitions.
+    upperBarIsBlinking = false;
+    lowerBarIsBlinking = false;
     display_clear();
 }

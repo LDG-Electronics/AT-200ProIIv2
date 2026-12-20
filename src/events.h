@@ -6,6 +6,14 @@
 
 /* ************************************************************************** */
 
+#ifdef DEVELOPMENT
+extern void capacitor_increment(void);
+extern void capacitor_decrement(void);
+extern void inductor_increment(void);
+extern void inductor_decrement(void);
+extern bool parse_relay_code(const char *text, uint8_t maximum, uint8_t *code);
+#endif
+
 extern void set_bypass_on(void);
 extern void set_bypass_off(void);
 extern void toggle_bypass(void);

@@ -15,7 +15,68 @@
 
 /* ************************************************************************** */
 
+#ifdef DEVELOPMENT
+void capacitor_increment(void) {
+    relays_t relays = read_current_relays();
+
+    if (relays.caps < MAX_CAPACITORS) {
+        relays.caps++;
+        put_relays(relays);
+    }
+}
+
+void capacitor_decrement(void) {
+    relays_t relays = read_current_relays();
+
+    if (relays.caps > MIN_CAPACITORS) {
+        relays.caps--;
+        put_relays(relays);
+    }
+}
+
+void inductor_increment(void) {
+    relays_t relays = read_current_relays();
+
+    if (relays.inds < MAX_INDUCTORS) {
+        relays.inds++;
+        put_relays(relays);
+    }
+}
+
+void inductor_decrement(void) {
+    relays_t relays = read_current_relays();
+
+    if (relays.inds > MIN_INDUCTORS) {
+        relays.inds--;
+        put_relays(relays);
+    }
+}
+
+// Both development interfaces accept decimal relay codes. Check the whole
+// value before narrowing it to a byte or attempting a hardware change.
+bool parse_relay_code(const char *text, uint8_t maximum, uint8_t *code) {
+    uint16_t value = 0;
+    if (!*text) {
+        return false;
+    }
+    while (*text) {
+        if (*text < '0' || *text > '9') {
+            return false;
+        }
+        value = value * 10 + (*text++ - '0');
+        if (value > maximum) {
+            return false;
+        }
+    }
+    *code = (uint8_t)value;
+    return true;
+}
+#endif
+
 void set_bypass_on(void) {
+    if (systemFlags.bypassStatus[systemFlags.antenna]) {
+        return; // Preserve the setting we came from on repeated requests.
+    }
     relays_t original = read_current_relays();
 
     if (put_relays(bypassRelays) == 0) {
@@ -24,6 +85,9 @@ void set_bypass_on(void) {
 }
 
 void set_bypass_off(void) {
+    if (!systemFlags.bypassStatus[systemFlags.antenna]) {
+        return;
+    }
     if (put_relays(preBypassRelays[systemFlags.antenna]) == -1) {
         // TODO: what do we do on relayerror?
     }
@@ -78,6 +142,9 @@ void toggle_hiloz(void) { set_hiloz(!currentRelays[systemFlags.antenna].z); }
 
 void set_antenna(uint8_t value) {
     uint8_t previous = systemFlags.antenna;
+    if (value >= NUM_OF_ANTENNA_PORTS) {
+        return;
+    }
     systemFlags.antenna = value;
     if (put_relays(read_current_relays()) == -1) {
         systemFlags.antenna = previous;

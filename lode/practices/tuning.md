@@ -7,6 +7,11 @@ keywords: [TUNE, FUNC, auto, RF, relay, EEPROM, rollback]
 
 The [simulator](../../sim/bench.c) calls the search directly. A good search result alone says nothing about dispatch, radio keying, or which relays the [journal](../../src/flags.c) saves after an interruption. These are host replay recipes, not cases in `sim.test_oracle`. Bench-check real switch timing and RF behavior separately.
 
+## Relay control across interfaces
+
+- Hit the capacitor limit, interrupt its blink with ANT, then adjust only L on the other bank. Its C bar must show that bank, not the old blink phase. During one uninterrupted hold, independent blinking on the other axis is intentional.
+- In development, [Chitin](../../src/shellcommands/sh_relays.c) and [JUDI](../../src/usb/messages.c) share single-axis [events](../../src/events.c). Step through 7→8 and 126→127 on both banks. Refuse an antenna switch, check the original selection and verify the next readback. Shell antenna values remain raw indices (1 = ANT1, 0 = ANT2). Repeated bypass must not replace the saved match. The front panel still publishes both axes in one operation.
+
 ## Button ownership
 
 - Scan active-low buttons every 5 ms. Hold FUNC from 100–500 ms and one of ANT/CUP/CDN/LUP/LDN from 240–1000 ms. [Preview](../../src/ui/ui_func_button.c) must not publish relays. Repeat with the releases swapped. For ANT try releases at 650/700 ms, straddling the end of the two-blink animation.

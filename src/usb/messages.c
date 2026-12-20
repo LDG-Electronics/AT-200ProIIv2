@@ -11,7 +11,6 @@
 #include "rf_sensor.h"
 #include "system.h"
 #include <stdint.h>
-#include <stdlib.h>
 #include <string.h>
 
 /* ************************************************************************** */
@@ -36,21 +35,19 @@ const json_node_t rfUpdate[] = {
     {nControl, "\e"},
 };
 
-// FIXME(ari): These addresses always report ANT1, even when put_relays()
-// just changed ANT2 (currentRelays[0]).
-const json_node_t relaysUpdate[] = {
-    {nKey, "relays"},              //
-    {nControl, "{"},               //
-    {nKey, "caps"},                //
-    {nU8, &currentRelays[1].caps}, //
-    {nKey, "inds"},                //
-    {nU8, &currentRelays[1].inds}, //
-    {nKey, "z"},                   //
-    {nU8, &currentRelays[1].z},    //
-    {nControl, "\e"},              //
+// Snapshot the selected bank AFTER the attempt. A refused switch must
+// report the published settings, not the requested ones.
+static relays_t published;
+static const json_node_t relaysUpdate[] = {
+    {nKey, "relays"}, {nControl, "{"},
+    {nKey, "caps"}, {nU8, &published.caps},
+    {nKey, "inds"}, {nU8, &published.inds},
+    {nKey, "z"},    {nU8, &published.z},
+    {nControl, "\e"},
 };
 
-void send_relay_update(void) {
+static void send_relay_update(void) {
+    published = read_current_relays();
     add_nodes(updatePreamble);
     add_nodes(relaysUpdate);
     print_message(usb_print);
@@ -127,49 +124,37 @@ void respond(json_buffer_t *buf) {
             break;
         case hash_set_relays:
             relays_object = find_key(buf, ROOT_OBJECT, hash_relays);
+            if (!relays_object || TYPE(relays_object + 1) != JSMN_OBJECT) {
+                json_print(usb_print, responseError);
+                break;
+            }
             caps = find_key(buf, relays_object + 1, hash_caps);
-            if (caps) {
-                relays.caps = atoi(TOKEN(caps + 1));
-            }
             inds = find_key(buf, relays_object + 1, hash_inds);
-            if (inds) {
-                relays.inds = atoi(TOKEN(inds + 1));
-            }
             z = find_key(buf, relays_object + 1, hash_z);
-            if (z) {
-                relays.z = atoi(TOKEN(z + 1));
+            if ((!caps && !inds && !z) ||
+                (caps && !parse_relay_code(TOKEN(caps + 1), MAX_CAPACITORS, &relays.caps)) ||
+                (inds && !parse_relay_code(TOKEN(inds + 1), MAX_INDUCTORS, &relays.inds)) ||
+                (z && !parse_relay_code(TOKEN(z + 1), 1, &relays.z))) {
+                json_print(usb_print, responseError);
+                break;
             }
             put_relays(relays);
             send_relay_update();
             break;
-        // FIXME(ari): cup and lup compare against relay counts (7), not the
-        // maximum codes (127), so neither can increment from 7 to 8.
         case hash_cup:
-            if (relays.caps < NUM_OF_CAPACITORS) {
-                relays.caps++;
-                put_relays(relays);
-            }
+            capacitor_increment();
             send_relay_update();
             break;
         case hash_cdn:
-            if (relays.caps) {
-                relays.caps--;
-                put_relays(relays);
-            }
+            capacitor_decrement();
             send_relay_update();
             break;
         case hash_lup:
-            if (relays.inds < NUM_OF_INDUCTORS) {
-                relays.inds++;
-                put_relays(relays);
-            }
+            inductor_increment();
             send_relay_update();
             break;
         case hash_ldn:
-            if (relays.inds) {
-                relays.inds--;
-                put_relays(relays);
-            }
+            inductor_decrement();
             send_relay_update();
             break;
         }
