@@ -1,6 +1,6 @@
 [submodule "toolchain"]
 	path = toolchain
-	url = https://github.com/DaelonSuzuka/XC8-Toolchain.git
+	url = https://github.com/DaelonSuzuka/Easy-XC8.git
 [submodule "src/peripherals"]
 	path = src/peripherals
 	url = git@github.com:DaelonSuzuka/K42-Peripheral-Libraries.git
