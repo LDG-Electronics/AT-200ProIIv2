@@ -5,6 +5,7 @@
 #include "os/judi/judi.h"
 #include "os/logging.h"
 #include "os/shell/shell.h"
+#include "os/shell/shell_builtins.h"
 #include "os/shell/shell_command_processor.h"
 #include "os/stopwatch.h"
 #include "os/system_time.h"
@@ -90,6 +91,9 @@ static void OS_init(void) {
     shell_register_command(sh_romedit, "romedit");
     shell_register_command(sh_tune, "tune");
     shell_register_command(sh_usb, "usb");
+    #ifdef USB_ENABLED
+    shell_register_command(sh_judi_control, "judi");
+    #endif
 #endif
 
     buttons_init(NUMBER_OF_BUTTONS, buttonFunctions);

@@ -14,7 +14,7 @@ build_settings:
     programmer: Pickit4
     defines:
       - DEVELOPMENT
-      # - USB_ENABLED
+      - USB_ENABLED
       - SHELL_ENABLED
       - SHELL_HISTORY_ENABLED
       - LOGGING_ENABLED
