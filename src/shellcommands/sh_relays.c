@@ -24,10 +24,14 @@ void sh_relays(int argc, char **argv) {
     case 1: // usage
         println("relays set <caps|inds|z|ant> <value>");
         println("relays setall <caps> <inds> <z>");
-        println("relays <cup|cdn|lup|ldn|bypass|max>");
+        println("relays <get|cup|cdn|lup|ldn|bypass|max>");
         return;
-    case 2: // relays <cup|cdn|lup|ldn|bypass|max>
-        if (!strcmp(argv[1], "cup")) {
+    case 2:
+        if (!strcmp(argv[1], "get")) {
+            print_relays(relays);
+            println("");
+            return;
+        } else if (!strcmp(argv[1], "cup")) {
             capacitor_increment();
         } else if (!strcmp(argv[1], "cdn")) {
             capacitor_decrement();
