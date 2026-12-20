@@ -6,6 +6,7 @@ keywords: [navigation, tuning, build, simulator]
 # AT-200ProII map
 
 - [Orientation](summary.md) · [Terms](terminology.md) · [Practices](practices/lode-map.md) · [Panel power and low-power plan](plans/power.md).
+- [Porting the 200 review fixes](tuner-ports.md): application checklist for the 600, 1000 and related tuners, including hardware exceptions and regression tests.
 - Startup and panel: [system.c](../src/system.c) → [main loop](../src/ui/ui.c) → button handlers in `src/ui/`. The call stack holds the UI state; [idle block](../src/ui/ui_idle_block.c) services periodic work during waits. [Events](../src/events.c) own panel actions.
 - RF: [frequency counter](../src/rf_freq.c), [sensor](../src/rf_sensor.c), [calibration](../src/calibration.c). Raw sweeps in `calibration/` also feed the simulated detector.
 - Search: [full and memory tunes](../src/tuning/tuning.c), [search shapes](../src/tuning/tuning_search.c), [comparison](../src/tuning/tuning_utils.c), [relay interlock and state](../src/relays.c), [physical output](../src/relay_driver.c).
