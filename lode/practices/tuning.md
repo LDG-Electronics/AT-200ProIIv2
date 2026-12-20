@@ -5,7 +5,15 @@ keywords: [TUNE, FUNC, auto, RF, relay, EEPROM, rollback]
 ---
 # Tune requests and panel regressions
 
-The [simulator](../../sim/bench.c) calls the search directly. A good search result alone says nothing about dispatch, radio keying, or which relays the [journal](../../src/flags.c) saves after an interruption. These are host replay recipes, not cases in `sim.test_oracle`. Bench-check real switch timing and RF behavior separately.
+The [simulator](../../sim/bench.c) calls the search directly. A good search result alone says nothing about dispatch, radio keying, or which relays the [journal](../../src/flags.c) saves after an interruption. The panel and interruption checks below are host replay recipes, separate from `sim.test_oracle`. Bench-check real switch timing and RF behavior separately.
+
+## HiLoZ search
+
+[Search shapes](../../src/tuning/tuning_search.c) use L:C directions in relay codes, not physical units. `cast_ray` takes distances along the longer axis; adjacent rays use alternating entries of a spacing table. The 3:1 and 1:3 opening avoids the electrically ambiguous axes. Only the rejected side gets the 1:8, 1:1 and 8:1 retry, and only if the incumbent is near an axis. The retry may sample zero on one axis. Bypass is still measured independently.
+
+- [Simulator regressions](../../sim/test_oracle.py): check distinct probes across opening and retry. Below 20 MHz expect 30 per side and 30 on retry. From 20 MHz expect 15 per side and 15 on retry, except high-Z retry gets 20 from 20 to below 30 MHz (C still unrestricted).
+- At 14,200 kHz, 31.723069 + j4.778947 Ω should now enter the high-Z coarse grid directly. At 28,400 kHz, 75.946382 − j107.136391 Ω exercises a real reversal to low Z in the ideal model. Replay both on hardware before drawing conclusions about relay banks or detector behavior.
+- Compare **accepted and actually below threshold** against `9b63574`, not just initial side choice. On the default 10,000-load grid at 10 W, ideal 7,488 → 7,686; measured detector model 7,002 → 7,241 (+422/−183). Check 160 m losses separately (8 gained, 21 lost) and 6 m false acceptances (3 → 4). These are nominal networks with simulated detection, not bench results.
 
 ## Relay control across interfaces
 

@@ -204,31 +204,63 @@ match_t L_zip(tuning_errors_t *errors, relays_t relays, match_t bestMatch,
     return match;
 }
 
-/*  C_zip() draws a horizontal line starting from <inds>
-
-    L   |
-        |
-    inds|---o---o---o------o--------o
-        |
-        |_________________
-            C axis
+/*  cast_ray() walks from origin in direction L:C. Distances are in
+    relay codes along the longer axis. Round the other coordinate to
+    the nearest code, always from origin (no accumulated rounding).
+    A horizontal or vertical ray is fine. (0, 0) isn't a direction.
 */
-static match_t C_zip(tuning_errors_t *errors, relays_t relays, match_t bestMatch,
-                     uint8_t inds) {
-    uint8_t tryIndex = 0;
-    uint8_t maxCap = calculate_max_capacitor(currentRF.frequency);
-    match_t match = bestMatch;
+typedef struct {
+    uint8_t l, c;
+    const uint8_t *steps;
+    uint8_t count, stride;
+} ray_t;
 
-    relays.inds = inds;
-    while (!errors->any && zSteps[tryIndex] < maxCap) {
-        relays.caps = zSteps[tryIndex];
-        match = compare_matches(errors, relays, match);
-        tryIndex += 2;
+static match_t cast_ray(tuning_errors_t *errors, relays_t origin,
+                        match_t bestMatch, const ray_t *ray) {
+    uint8_t scale = ray->l > ray->c ? ray->l : ray->c;
+    if (errors->any || !scale) {
+        return bestMatch;
     }
-    return match;
+
+    uint8_t maxL = calculate_max_inductor(currentRF.frequency);
+    uint8_t maxC = calculate_max_capacitor(currentRF.frequency);
+    relays_t relays = origin;
+    uint8_t i;
+    for (i = 0; i < ray->count; ++i) {
+        uint16_t step = ray->steps[i * ray->stride];
+        uint16_t l = origin.inds + (step * ray->l + scale / 2) / scale;
+        uint16_t c = origin.caps + (step * ray->c + scale / 2) / scale;
+        if (l > maxL || c > maxC) {
+            break;
+        }
+
+        relays.inds = l;
+        relays.caps = c;
+        bestMatch = compare_matches(errors, relays, bestMatch);
+        if (errors->any) {
+            return bestMatch;
+        }
+    }
+    return bestMatch;
 }
 
-// Give each side the same three probes and its own starting score.
+/*  With L=0, moving the capacitors from one end of the coil bank to
+    the other doesn't change the circuit. With C=0 there's nothing to
+    move. Neither measurement tells us which Z to search.
+
+    Probe both sides off-axis. Stagger the distances by taking even
+    steps on one ray and odd steps on its neighbor. Use only the first
+    15 points when the top two inductors are off limits.
+*/
+static const uint8_t openingSteps[] = {
+    2,  3,  4,  5,  6,  7,  8,  10, 12, 14, 16, 19, 22,  26,  30,
+    34, 39, 44, 49, 55, 61, 68, 75, 82, 90, 98, 107, 116, 123, 126
+};
+static const ray_t openingL = {3, 1, openingSteps,     15, 2};
+static const ray_t openingC = {1, 3, openingSteps + 1, 15, 2};
+static const ray_t shortOpeningC = {1, 3, openingSteps + 1, 7, 2};
+
+// Give each side the same two rays and its own starting score.
 static match_t test_z(tuning_errors_t *errors, uint8_t z) {
     match_t match = new_match();
     if (errors->any) {
@@ -241,9 +273,12 @@ static match_t test_z(tuning_errors_t *errors, uint8_t z) {
     relays.all = 0;
     relays.z = z;
 
-    match = LC_zip(errors, relays, match);
-    match = L_zip(errors, relays, match, 3);
-    match = L_zip(errors, relays, match, 7);
+    const ray_t *cRay = &openingC;
+    if (calculate_max_inductor(currentRF.frequency) < MAX_INDUCTORS) {
+        cRay = &shortOpeningC;
+    }
+    match = cast_ray(errors, relays, match, &openingL);
+    match = cast_ray(errors, relays, match, cRay);
 
     LOG_INFO({
         print_comparison_count();
@@ -253,7 +288,19 @@ static match_t test_z(tuning_errors_t *errors, uint8_t z) {
     return match;
 }
 
-// The other side has to beat the match we've already found.
+/*  Fill the gaps between and outside the opening rays. The rejected
+    side has to beat the incumbent. This time the axes are fair game:
+    the first two outer probes round to (0,2) and (2,0).
+*/
+static const uint8_t retrySteps[] = {
+    1,  2,  3,  5,  7,  9,  12, 16, 21,  26,
+    32, 38, 46, 54, 64, 74, 85, 98, 111, 126
+};
+static const ray_t retryC = {1, 8, retrySteps + 1, 10, 2};
+static const ray_t retryLC = {1, 1, retrySteps,    10, 2};
+static const ray_t retryL = {8, 1, retrySteps + 1, 10, 2};
+static const ray_t shortRetryC = {1, 8, retrySteps + 1, 5, 2};
+
 match_t retry_other_z(tuning_errors_t *errors, match_t bestMatch) {
     if (errors->any) {
         return bestMatch;
@@ -264,17 +311,15 @@ match_t retry_other_z(tuning_errors_t *errors, match_t bestMatch) {
     relays_t relays;
     relays.all = 0;
     relays.z = !bestMatch.relays.z;
-    match_t match = LC_zip(errors, relays, bestMatch);
 
-    // At L=0 both Z settings look identical. If we came back to try
-    // high Z again, look for low L and lots of C instead of drawing
-    // the same vertical line that missed it the first time.
-    if (relays.z) {
-        match = C_zip(errors, relays, match, 2);
-    } else {
-        match = L_zip(errors, relays, match, 3);
+    // Between 20 and 30 MHz only the high-Z retry gets the long C ray.
+    const ray_t *cRay = &retryC;
+    if (!relays.z && calculate_max_inductor(currentRF.frequency) < MAX_INDUCTORS) {
+        cRay = &shortRetryC;
     }
-    match = L_zip(errors, relays, match, 7);
+    match_t match = cast_ray(errors, relays, bestMatch, cRay);
+    match = cast_ray(errors, relays, match, &retryLC);
+    match = cast_ray(errors, relays, match, &retryL);
 
     LOG_INFO({
         print_comparison_count();
@@ -284,10 +329,8 @@ match_t retry_other_z(tuning_errors_t *errors, match_t bestMatch) {
     return match;
 }
 
-/*  Do some stuff on the hi-z side and some stuff on the lo-z side and see if
-    which side scores better.
-
-    Honestly, I'm not really sure why this works.
+/*  Score each side independently before committing to a coarse grid.
+    A tie goes to low Z, just as it does in select_best_match() below.
 */
 match_t hiloz_tune(tuning_errors_t *errors) {
     LOG_TRACE({ println("hiloz_tune"); });

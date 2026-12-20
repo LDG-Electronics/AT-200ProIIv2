@@ -80,30 +80,67 @@ class BenchTests(unittest.TestCase):
     def test_memory_banks(self):
         subprocess.run([self.binary, '--test-memory'], check=True, timeout=10)
 
-    def test_high_z_retry(self):
-        # The initial Z probes tie at L=0, C=7. Repeating them on the
-        # retry stranded this load at 1.541:1 despite a 1.011:1 match.
-        row, trace = self.point(14200, 31.723069, 4.778947)
-        probes = [step[:3] for step in trace]
-        first = probes.index([2, 3, 1])  # original vertical line
-        retry = probes.index([2, 21, 1])  # horizontal line
-        self.assertIn([0, 5, 0], probes[first:retry])
-        self.assertEqual(row['error'], 'ok')
-        self.assertAlmostEqual(row['actual'], row['best'])
+    def test_hiloz_gap(self):
+        # The old opening tied at L=0 C=7. Now the coarse grid starts
+        # on the right side instead of needing a high-Z rescue.
+        for detector in ('ideal', 'measured'):
+            row, trace = self.point(14200, 31.723069, 4.778947, '--detector', detector)
+            self.assertEqual(trace[61][:3], [0, 0, 1])
+            self.assertEqual(row['error'], 'ok')
+            self.assertAlmostEqual(row['actual'], row['best'])
+
+    def test_staggered_rays(self):
+        # Straddle both stress limits and exercise both retry directions.
+        for khz in (19999, 20000, 29999, 30000):
+            for z, load in enumerate((31.723069+4.778947j, 50+0j)):
+                with self.subTest(khz=khz, retry=z):
+                    walks = []
+                    (row,), trace = simulate(self.binary, [(khz, load)], parse([]), walks=walks)
+                    stages = walks[0]['stages']
+                    opening, retry = [trace[i-1:j-1] for (i, name), (j, _) in zip(stages, stages[1:])
+                                      if name == 'cast_ray']
+                    n = 30 if khz < 20000 else 15
+                    m = 30 if khz < 20000 else 20 if z and khz < 30000 else 15
+                    self.assertEqual(len(opening), 2*n)
+                    self.assertEqual(len(retry), m)
+                    self.assertEqual([s[2] for s in retry], [z]*m)
+                    self.assertEqual([s[2] for s in opening], [0]*n + [1]*n)
+                    self.assertEqual([s[:2] for s in opening[:n]], [s[:2] for s in opening[n:]])
+                    probes = {tuple(s[:3]) for s in opening + retry}
+                    self.assertEqual(len(probes), 2*n + m)
+                    for l, c, _ in probes:
+                        self.assertLessEqual(l, row['max_l'])
+                        self.assertLessEqual(c, row['max_c'])
+                    for l, c, *_ in opening:
+                        self.assertGreater(min(l, c), 0)
+                        self.assertLessEqual(abs(max(l, c) - 3*min(l, c)), 1)
+                    for l, c, *_ in retry:
+                        self.assertTrue(l == c or abs(max(l, c) - 8*min(l, c)) <= 4)
+                    # The two opening rays alternate major-axis distances.
+                    a = (n + 1) // 2
+                    distances = [max(s[:2]) for s in opening[:n]]
+                    self.assertEqual(distances[:a], sorted(distances)[::2])
+                    self.assertEqual(distances[a:], sorted(distances)[1::2])
 
     def test_comparison_walk(self):
         walks = []
-        rows, trace = simulate(self.binary, [(14200, complex(31.723069, 4.778947))],
+        # Only low Z can match this load. The high-Z incumbent survives
+        # the first two retry rays, then loses to L5 C1 on the third.
+        rows, trace = simulate(self.binary, [(28400, 75.946382-107.136391j)],
                                parse([]), walks=walks)
         steps = list(struct.iter_unpack('>HH', base64.b64decode(walks[0]['steps'])))
-        self.assertIn((459, 'C_zip'), walks[0]['stages'])
+        self.assertIn((61, 'cast_ray'), walks[0]['stages'])
         self.assertEqual(len(steps), rows[0]['attempts'])
         self.assertEqual(len(trace), len(steps) + 1)  # final placement isn't a comparison
         for n, (word, winner) in enumerate(steps, 1):
             self.assertEqual([word >> 7 & 127, word & 127, word >> 14], trace[n-1][:3])
             self.assertTrue(0 < winner <= n)
-        self.assertEqual(steps[458][1], 437)
-        self.assertEqual(steps[461][1], 462)
+        self.assertEqual(trace[48][2], 1)
+        self.assertEqual(steps[70][1], 49)
+        self.assertEqual(steps[71][1], 72)
+        self.assertEqual(trace[71][:3], [5, 1, 0])
+        self.assertEqual(rows[0]['error'], 'ok')
+        self.assertAlmostEqual(rows[0]['actual'], rows[0]['limited'])
         self.assertEqual(trace[steps[-1][1]-1][:3], trace[-1][:3])
 
     def test_packed_refusal(self):
