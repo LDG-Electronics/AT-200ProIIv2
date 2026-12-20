@@ -9,7 +9,6 @@ build_settings:
     skip_rules:
       - src/peripherals/src/dac.c
       - src/peripherals/src/spi.c
-      - src/os/records.c
       - src/os/tasks.c
     processor: 18LF57K42
     programmer: Pickit4
@@ -30,7 +29,6 @@ build_settings:
     skip_rules:
       - src/peripherals/src/dac.c
       - src/peripherals/src/spi.c
-      - src/os/records.c
       - src/os/tasks.c
       # No console or USB in release. UART instances retain their ISRs and rings.
       - src/os/serial_port.c
