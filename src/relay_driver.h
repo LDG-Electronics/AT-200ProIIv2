@@ -4,16 +4,12 @@
 #include <stdint.h>
 
 /* ************************************************************************** */
-/*  AT-600ProII Relay Configuration
-
-    The AT-600ProII has 7 Capacitors, 7 Inductors, and 1 HiLoZ relay.
-
-    It uses 1500 Watt non-latching, 12 volt single coil relays.  The relays are
-    controlled by a pair of daisy-chained TPIC6B595 Serial-in/Parallel-out
-    SPI controlled shift registers.
+/*  AT-200ProII: U3 and U9 are daisy-chained TPIC6B595 shift registers.
+    One 16-bit word selects seven capacitor pairs, seven inductors, HiLoZ
+    and the antenna. STROBE1 transfers the shift registers to the outputs.
 */
 
-// The 1500 watt relays in this product require a long debounce time
+// Allow the relays to settle after publishing a word.
 #define RELAY_COIL_DELAY 12 // debounce time in ms
 
 #define NUM_OF_INDUCTORS 7

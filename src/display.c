@@ -18,10 +18,10 @@ double_frame_buffer_t displayBuffer;
 /* ************************************************************************** */
 
 void display_init(void) {
-    // set bitbang spi display pins to default values
-    set_FP_STROBE_PIN(1);
-    set_FP_CLOCK_PIN(1);
-    set_FP_DATA_PIN(1);
+    // Leave the latch alone until the first complete frame is shifted in.
+    set_FP_STROBE_PIN(0);
+    set_FP_CLOCK_PIN(0);
+    set_FP_DATA_PIN(0);
 
     clear_status_LEDs();
 

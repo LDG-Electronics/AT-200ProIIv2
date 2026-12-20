@@ -8,10 +8,11 @@ static uint8_t LOG_LEVEL = L_SILENT;
 /* ************************************************************************** */
 
 void relay_driver_init(void) {
-    // set bitbang spi relay pins to default values
-    set_RELAY_CLOCK_PIN(1);
-    set_RELAY_DATA_PIN(1);
-    set_RELAY_STROBE_PIN(1);
+    // port_init() left these low. A rising strobe would publish unknown
+    // shift-register contents before put_relays() has checked the RF.
+    set_RELAY_STROBE_PIN(0);
+    set_RELAY_CLOCK_PIN(0);
+    set_RELAY_DATA_PIN(0);
 
     log_register();
 }

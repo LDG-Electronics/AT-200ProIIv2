@@ -6,6 +6,7 @@ keywords: [power, flash, submodules]
 # Critical practices
 
 - Keep `check_hardware_reset_flags()` development-only in [startup](../../src/system.c). Disabling logging strips messages, not the [infinite traps](../../src/peripherals/src/reset.c).
+- Keep relay CLOCK and STROBE low from `port_init()` through [driver init](../../src/relay_driver.c). U3/U9 (TPIC6B595) have outputs enabled. A rising clock and strobe can shift a retained word and publish it before the RF safety check. Only strobe after all 16 bits; the [panel](../../src/display.c) follows the same convention.
 - Use `set_power_off()` for off-state startup. `put_relays(bypassRelays)` substitutes the selected antenna and overwrites its restored settings. [Regression](power.md).
 - Test interruptions through the [tune request](tuning.md), not just `full_tune()`. The request owns rollback across recall and fallback; every trial changes what idle will save.
 - Keep `currentRF.frequency` after unkey for manual store, but don't trust it for switching without `frequencyFresh`. The [idle loop](../../src/ui/ui_idle_block.c) counts each confirmed new carrier; [relay requests](../../src/relays.c) can arrive earlier. [Two-carrier replay](tuning.md).
