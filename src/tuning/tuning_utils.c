@@ -175,22 +175,24 @@ match_t create_match_from_current_conditions(relays_t relays) {
     Returns the better of the two matches.
 */
 match_t compare_matches(tuning_errors_t *errors, relays_t relays, match_t bestMatch) {
+    // Return a local even on errors: XC8 overlaps the result with bestMatch.
+    match_t winner = bestMatch;
     comparisonCount++;
     if (comparisonCount == 1000) {
         errors->timeout = 1;
-        return bestMatch;
+        return winner;
     }
 
     // publish our relays
     if (put_relays(relays) == -1) {
         errors->relayError = 1;
-        return bestMatch;
+        return winner;
     }
 
     // make sure the RF isn't going crazy
     if (!wait_for_stable_RF(2000) || !measure_RF()) {
         errors->lostRF = 1;
-        return bestMatch;
+        return winner;
     }
 
     calculate_watts_and_swr();
@@ -205,7 +207,7 @@ match_t compare_matches(tuning_errors_t *errors, relays_t relays, match_t bestMa
     });
 
     match_t newMatch = create_match_from_current_conditions(relays);
-    match_t winner = select_best_match(newMatch, bestMatch);
+    winner = select_best_match(newMatch, winner);
     if (winner.relays.all == newMatch.relays.all) {
         LOG_DEBUG({
             print("new best: ");

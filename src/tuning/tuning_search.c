@@ -32,17 +32,17 @@ void tuning_search_init(void) {
 */
 match_t inductor_sweep(tuning_errors_t *errors, match_t bestMatch,
                        uint8_t width) {
+    match_t match = bestMatch;
     // --------------------------------------------------
     // return early if there's already an error
     if (errors->any) {
-        return bestMatch;
+        return match;
     }
     // --------------------------------------------------
 
     LOG_TRACE({ println("inductor_sweep"); });
 
     relays_t relays = bestMatch.relays;
-    match_t match = bestMatch;
 
     uint8_t maxInd = calculate_max_inductor(currentRF.frequency);
     if (relays.inds < maxInd - width) {
@@ -86,17 +86,17 @@ match_t inductor_sweep(tuning_errors_t *errors, match_t bestMatch,
 */
 match_t capacitor_sweep(tuning_errors_t *errors, match_t bestMatch,
                         uint8_t width) {
+    match_t match = bestMatch;
     // --------------------------------------------------
     // return early if there's already an error
     if (errors->any) {
-        return bestMatch;
+        return match;
     }
     // --------------------------------------------------
 
     LOG_TRACE({ println("capacitor_sweep"); });
 
     relays_t relays = bestMatch.relays;
-    match_t match = bestMatch;
 
     uint8_t maxCap = calculate_max_capacitor(currentRF.frequency);
     if (relays.caps < maxCap - width) {
@@ -141,16 +141,16 @@ const uint8_t zSteps[] = {0,  1,  2,  4,  6,  9,  12,  16,  21,  27, 34,
             C axis
 */
 match_t LC_zip(tuning_errors_t *errors, relays_t relays, match_t bestMatch) {
+    match_t match = bestMatch;
     // --------------------------------------------------
     // return early if there's already an error
     if (errors->any) {
-        return bestMatch;
+        return match;
     }
     // --------------------------------------------------
 
     uint8_t maxCap = calculate_max_capacitor(currentRF.frequency);
     uint8_t maxInd = calculate_max_inductor(currentRF.frequency);
-    match_t match = bestMatch;
 
     uint8_t tryIndex = 0;
     while ((zSteps[tryIndex] < maxCap) && (zSteps[tryIndex] < maxInd)) {
@@ -179,16 +179,16 @@ match_t LC_zip(tuning_errors_t *errors, relays_t relays, match_t bestMatch) {
 */
 match_t L_zip(tuning_errors_t *errors, relays_t relays, match_t bestMatch,
               uint8_t caps) {
+    match_t match = bestMatch;
     // --------------------------------------------------
     // return early if there's already an error
     if (errors->any) {
-        return bestMatch;
+        return match;
     }
     // --------------------------------------------------
 
     uint8_t tryIndex = 0;
     uint8_t maxInd = calculate_max_inductor(currentRF.frequency);
-    match_t match = bestMatch;
 
     relays.caps = caps;
     while (zSteps[tryIndex] < maxInd) {
@@ -217,9 +217,12 @@ typedef struct {
 
 static match_t cast_ray(tuning_errors_t *errors, relays_t origin,
                         match_t bestMatch, const ray_t *ray) {
+    // XC8 2.45 copies a returned parameter backwards over its own bytes.
+    // Keep the accumulator outside the argument/return area.
+    match_t match = bestMatch;
     uint8_t scale = ray->l > ray->c ? ray->l : ray->c;
     if (errors->any || !scale) {
-        return bestMatch;
+        return match;
     }
 
     uint8_t maxL = calculate_max_inductor(currentRF.frequency);
@@ -236,12 +239,12 @@ static match_t cast_ray(tuning_errors_t *errors, relays_t origin,
 
         relays.inds = l;
         relays.caps = c;
-        bestMatch = compare_matches(errors, relays, bestMatch);
+        match = compare_matches(errors, relays, match);
         if (errors->any) {
-            return bestMatch;
+            return match;
         }
     }
-    return bestMatch;
+    return match;
 }
 
 /*  With L=0, moving the capacitors from one end of the coil bank to
@@ -302,8 +305,9 @@ static const ray_t retryL = {8, 1, retrySteps + 1, 10, 2};
 static const ray_t shortRetryC = {1, 8, retrySteps + 1, 5, 2};
 
 match_t retry_other_z(tuning_errors_t *errors, match_t bestMatch) {
+    match_t match = bestMatch;
     if (errors->any) {
-        return bestMatch;
+        return match;
     }
 
     LOG_TRACE({ println("retry_other_z"); });
@@ -317,7 +321,7 @@ match_t retry_other_z(tuning_errors_t *errors, match_t bestMatch) {
     if (!relays.z && calculate_max_inductor(currentRF.frequency) < MAX_INDUCTORS) {
         cRay = &shortRetryC;
     }
-    match_t match = cast_ray(errors, relays, bestMatch, cRay);
+    match = cast_ray(errors, relays, match, cRay);
     match = cast_ray(errors, relays, match, &retryLC);
     match = cast_ray(errors, relays, match, &retryL);
 
@@ -372,17 +376,17 @@ const uint8_t coarseSteps[] = {0,  1,  2,  4,  6,  9,  12,  16,  21,  27, 34,
 */
 match_t coarse_tune(tuning_errors_t *errors, match_t bestMatch,
                     float earlyExitThreshold) {
+    match_t match = bestMatch;
     // --------------------------------------------------
     // return early if there's already an error
     if (errors->any) {
-        return bestMatch;
+        return match;
     }
     // --------------------------------------------------
 
     LOG_TRACE({ println("coarse_tune"); });
 
     relays_t relays = bestMatch.relays;
-    match_t match = bestMatch;
 
     uint8_t maxInd = calculate_max_inductor(currentRF.frequency);
     uint8_t maxCap = calculate_max_capacitor(currentRF.frequency);
